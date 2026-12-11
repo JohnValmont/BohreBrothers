@@ -453,6 +453,7 @@ model Invoice {
   template      InvoiceTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
   version       Int           @default(1)
   cancelReason  String?
+  meta          Json? // draft-time sale details: salesperson, finance, EMI terms, insurance, RTO, subsidy, initial payment
   createdById   String?
   issuedAt      DateTime?
   createdAt     DateTime      @default(now())
