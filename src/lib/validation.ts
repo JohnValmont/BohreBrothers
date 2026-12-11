@@ -131,11 +131,12 @@ export const invoiceSchema = z.object({
     insuranceExpiry: optionalDate,
     subsidyScheme: optionalText(120),
     subsidyAmount: optionalMoney,
-  }).default({}),
+  }).prefault({}),
   emi: emiTermsSchema.optional(),
   initialPayment: z.object({ amount: optionalMoney, mode: z.enum(PAYMENT_MODES).default("CASH"), reference: optionalText(80) }).optional(),
 });
-export type InvoiceInput = z.infer<typeof invoiceSchema>;
+export type InvoiceInput = z.input<typeof invoiceSchema>;
+export type InvoiceData = z.output<typeof invoiceSchema>;
 
 export const paymentSchema = z.object({
   amount: money.refine((v) => Number(v) > 0, "Amount must be more than zero"),

@@ -4,7 +4,7 @@ import { computeInvoice, isInterState, type LineInput } from "@/lib/core/gst";
 import { buildSchedule } from "@/lib/core/emi";
 import { addMonthsClamped, dateOnly, financialYear, toISODate } from "@/lib/core/dates";
 import { D, paise, sum, toMoneyString } from "@/lib/core/money";
-import type { InvoiceInput } from "@/lib/validation";
+import { invoiceSchema, type InvoiceData, type InvoiceInput } from "@/lib/validation";
 import { db, nextCounter, type Tx } from "../db";
 import { audit, snapshot } from "../audit";
 import { postIncome, unpost } from "./ledger";
@@ -21,14 +21,14 @@ export async function nextReceiptNo(tx: Tx, date: Date) {
   return `RC/${fy}/${String(n).padStart(5, "0")}`;
 }
 
-function linesFromInput(items: InvoiceInput["items"]): LineInput[] {
+function linesFromInput(items: InvoiceData["items"]): LineInput[] {
   return items.map((i) => ({
     kind: i.kind, description: i.description, details: i.details ?? null, hsn: i.hsn ?? null,
     qty: i.qty, rate: i.rate, discount: i.discount ?? "0", gstRate: i.gstRate, unitId: i.unitId ?? null,
   }));
 }
 
-async function totalsFor(tx: Tx, input: InvoiceInput) {
+async function totalsFor(tx: Tx, input: InvoiceData) {
   const agency = await tx.agencyProfile.findUniqueOrThrow({ where: { id: 1 } });
   const interState = isInterState(agency.stateCode, input.placeOfSupply);
   const t = computeInvoice(linesFromInput(input.items), { inclusive: input.pricesIncludeGst, interState });
@@ -52,18 +52,19 @@ function totalsData(t: ReturnType<typeof computeInvoice>) {
   };
 }
 
-function validateVehicleLines(input: InvoiceInput) {
+function validateVehicleLines(input: InvoiceData) {
   const vehicles = input.items.filter((i) => i.kind === "VEHICLE");
   if (vehicles.length > 1) throw new BusinessError("One invoice can carry one vehicle. Create a separate invoice for each vehicle.");
   if (vehicles.length === 1 && !vehicles[0].unitId) throw new BusinessError("Pick the exact vehicle (chassis) from stock for the vehicle line.");
   if (input.emi && !vehicles.length) throw new BusinessError("In-house EMI needs a vehicle on the invoice.");
 }
 
-function metaFrom(input: InvoiceInput): Prisma.InputJsonValue {
+function metaFrom(input: InvoiceData): Prisma.InputJsonValue {
   return snapshot({ sale: input.sale ?? {}, emi: input.emi ?? null, initialPayment: input.initialPayment ?? null });
 }
 
-export async function createDraft(input: InvoiceInput, actor: Actor) {
+export async function createDraft(raw: InvoiceInput, actor: Actor) {
+  const input = invoiceSchema.parse(raw);
   validateVehicleLines(input);
   return db.$transaction(async (tx) => {
     const { interState, t } = await totalsFor(tx, input);
@@ -81,7 +82,8 @@ export async function createDraft(input: InvoiceInput, actor: Actor) {
   });
 }
 
-export async function updateDraft(id: string, input: InvoiceInput, actor: Actor) {
+export async function updateDraft(id: string, raw: InvoiceInput, actor: Actor) {
+  const input = invoiceSchema.parse(raw);
   validateVehicleLines(input);
   return db.$transaction(async (tx) => {
     const before = await tx.invoice.findUniqueOrThrow({ where: { id }, include: { items: true } });
@@ -107,7 +109,7 @@ function billToSnapshot(c: { name: string; phone: string; email: string | null; 
   return { name: c.name, phone: c.phone, email: c.email, address: [c.addressLine, c.city, c.state, c.pincode].filter(Boolean).join(", "), stateCode: c.stateCode, gstin: c.gstin };
 }
 
-type DraftMeta = { sale?: InvoiceInput["sale"]; emi?: InvoiceInput["emi"] | null; initialPayment?: InvoiceInput["initialPayment"] | null };
+type DraftMeta = { sale?: Partial<InvoiceData["sale"]>; emi?: InvoiceData["emi"] | null; initialPayment?: InvoiceData["initialPayment"] | null };
 
 /**
  * Issues a draft: assigns the next gapless number for the financial year, marks the vehicle sold,
@@ -236,8 +238,9 @@ export async function issueInvoice(id: string, actor: Actor) {
  * Edits an issued invoice. Every change creates a new version with the full previous snapshot and a reason.
  * Amounts can change only while no EMI plan exists and the new total is not below what was already received.
  */
-export async function amendIssued(id: string, input: InvoiceInput, reason: string, actor: Actor) {
+export async function amendIssued(id: string, raw: InvoiceInput, reason: string, actor: Actor) {
   if (reason.trim().length < 5) throw new BusinessError("Give a reason for changing an issued invoice.");
+  const input = invoiceSchema.parse(raw);
   validateVehicleLines(input);
   return db.$transaction(async (tx) => {
     const before = await tx.invoice.findUniqueOrThrow({ where: { id }, include: { items: true, sale: { include: { emiPlan: true } } } });
