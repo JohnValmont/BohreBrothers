@@ -33,7 +33,7 @@ COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/assets ./assets
 COPY --from=build --chown=node:node /app/prisma ./prisma
-COPY --from=build --chown=node:node /app/scripts/backup.sh /app/scripts/restore.sh /app/scripts/migrate.sh /app/scripts/create-owner.mjs ./scripts/
+COPY --from=build --chown=node:node /app/scripts/backup.sh /app/scripts/restore.sh /app/scripts/migrate.sh /app/scripts/create-owner.mjs /app/scripts/start.sh ./scripts/
 # Prisma query engine for the runtime client
 COPY --from=build --chown=node:node /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=build --chown=node:node /app/node_modules/.prisma ./node_modules/.prisma
@@ -47,5 +47,5 @@ RUN mkdir -p /app/storage /backups && chown node:node /app/storage /backups
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node", "server.js"]
+CMD ["sh", "scripts/start.sh"]
 

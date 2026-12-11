@@ -9,4 +9,4 @@ export DATABASE_URL
 if [ -n "${PRISMA_BIN:-}" ]; then
   exec "$PRISMA_BIN" migrate deploy --schema prisma/schema.prisma
 fi
-exec npx prisma migrate deploy --schema prisma/schema.prisma
+exec npx --no-install prisma migrate deploy --schema prisma/schema.prisma
