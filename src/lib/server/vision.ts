@@ -1,7 +1,5 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { env } from "./env";
 import type { ExtractedField } from "@/lib/core/ocr-parse";
 import { isValidAadhaar, isValidPAN, isValidRegistrationNo, isValidIndianMobile } from "@/lib/core/ids";
@@ -33,6 +31,8 @@ Dates as YYYY-MM-DD. Amounts as plain numbers without currency symbols or commas
  */
 export async function extractWithVision(image: Buffer, mime: "image/jpeg" | "image/png" | "image/webp"): Promise<{ documentType: string; fields: ExtractedField[] }> {
   const e = env();
+  // The SDK is loaded on the first scan, so the Scan page itself opens without it.
+  const [{ default: Anthropic }, { zodOutputFormat }] = await Promise.all([import("@anthropic-ai/sdk"), import("@anthropic-ai/sdk/helpers/zod")]);
   const client = new Anthropic({ apiKey: e.ANTHROPIC_API_KEY });
   const response = await client.beta.messages.parse({
     model: e.OCR_VISION_MODEL,

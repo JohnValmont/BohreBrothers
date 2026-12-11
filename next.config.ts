@@ -27,7 +27,15 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["@node-rs/argon2", "@react-pdf/renderer", "exceljs", "@prisma/client"],
   outputFileTracingIncludes: { "/**": ["./assets/fonts/**"] },
-  experimental: { serverActions: { bodySizeLimit: "10mb" } },
+  experimental: {
+    serverActions: { bodySizeLimit: "10mb" },
+    // Keep pages the user has already opened in the browser for 30 s (Next.js's own default before v15), so going
+    // back to a tab is instant instead of another server round trip. Every Server Action here calls revalidatePath,
+    // which clears this cache, so a user's own changes always show at once. Login and logout set the session cookie
+    // in a Server Action, which clears it as well (checked: a new sign-in never reuses the previous session's pages).
+    // `static` (default 5 min) also covers the sidebar's hover prefetches; 30 s keeps those as fresh.
+    staleTimes: { dynamic: 30, static: 30 },
+  },
   turbopack: {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
   },

@@ -6,7 +6,6 @@ import { run, type ActionResult } from "@/lib/server/action";
 import { amendIssued, BusinessError, cancelInvoice, createDraft, issueInvoice, recordInvoicePayment, updateDraft } from "@/lib/server/services/billing";
 import { paymentSchema, type InvoiceInput } from "@/lib/validation";
 import { sendEmail, emailConfigured } from "@/lib/server/notify";
-import { renderInvoicePdf } from "@/lib/server/pdf/invoice-pdf";
 import { loadInvoiceDoc } from "@/lib/server/queries/invoice";
 import { db } from "@/lib/server/db";
 import { audit } from "@/lib/server/audit";
@@ -70,6 +69,8 @@ export async function emailInvoice(id: string, to: string): Promise<ActionResult
     if (!emailConfigured()) throw new BusinessError("Email is not set up yet. Add SMTP settings in the server environment (see DEPLOYMENT.md).");
     const loaded = await loadInvoiceDoc(id);
     if (!loaded) throw new BusinessError("Invoice not found.");
+    // The PDF renderer is heavy; load it only when an invoice is actually emailed.
+    const { renderInvoicePdf } = await import("@/lib/server/pdf/invoice-pdf");
     const pdf = await renderInvoicePdf(loaded.doc, loaded.template);
     const agency = await db.agencyProfile.findUniqueOrThrow({ where: { id: 1 } });
     const r = await sendEmail(to, `Invoice ${loaded.doc.number} from ${agency.name}`,
