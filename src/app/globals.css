@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  Bohre Brothers design tokens.
+  Warm "workshop paper" neutrals, a deep Bohre green for trust, saffron for action,
+  and a charge-lime used only for energy/charging moments.
+*/
+:root {
+  --bg: #f5f2ea;
+  --surface: #fffdf8;
+  --surface-2: #efeadf;
+  --ink: #15201c;
+  --ink-2: #47524d;
+  --ink-3: #7b847f;
+  --line: #ddd6c8;
+  --brand: #0b4f3c;
+  --brand-ink: #f3f7f1;
+  --brand-soft: #dcebe3;
+  --accent: #e2702a;
+  --accent-ink: #ffffff;
+  --accent-soft: #fbe6d6;
+  --charge: #c4ec4c;
+  --good: #1d7a4f;
+  --good-soft: #dff2e7;
+  --warn: #a86400;
+  --warn-soft: #fbefd5;
+  --bad: #b42318;
+  --bad-soft: #fde4e1;
+  --info: #1f5fa8;
+  --info-soft: #e0ecfa;
+  --ring: #e2702a;
+  /* categorical series order validated with the dataviz CVD checker (light surface) */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-7: #6a4ce2;
+  --chart-8: #ec4647;
+}
+
+.dark {
+  --bg: #0d1311;
+  --surface: #141c19;
+  --surface-2: #1b2521;
+  --ink: #e9eee9;
+  --ink-2: #b4beb8;
+  --ink-3: #85908a;
+  --line: #29342f;
+  --brand: #4fbf8f;
+  --brand-ink: #062419;
+  --brand-soft: #173329;
+  --accent: #f08a45;
+  --accent-ink: #1b0e04;
+  --accent-soft: #3a2415;
+  --good: #5ccf93;
+  --good-soft: #15301f;
+  --warn: #f0b44c;
+  --warn-soft: #33270f;
+  --bad: #ff7b6e;
+  --bad-soft: #3a1714;
+  --info: #7fb2f0;
+  --info-soft: #14243a;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-6: #0aac23;
+  --chart-7: #9887ef;
+  --chart-8: #eb6263;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-charge: var(--charge);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --font-display: "Bricolage Grotesque Variable", "Noto Sans Devanagari Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans Variable", "Noto Sans Devanagari Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius-card: 14px;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv11";
+}
+
+/* Numbers in tables and KPIs line up */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .field-input {
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-3 transition-colors;
+    @apply focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25;
+    @apply disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .field-input[aria-invalid="true"] {
+    @apply border-bad focus:ring-bad/25;
+  }
+  .card {
+    @apply rounded-[var(--radius-card)] border border-line bg-surface;
+  }
+  .grain {
+    background-image: radial-gradient(color-mix(in oklab, var(--ink) 6%, transparent) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+}
+
+/* Print: invoices and reports print cleanly from the browser too */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

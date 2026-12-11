@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline · Bohre Brothers EV</title>
+<meta name="theme-color" content="#0b4f3c">
+<style>
+  :root { color-scheme: light dark; --bg:#f5f2ea; --card:#fff; --ink:#1b1f1d; --ink2:#5b625f; --line:#ddd6c8; --brand:#0b4f3c; --accent:#e5702a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111513; --card:#1a1f1c; --ink:#eef1ee; --ink2:#a5ada9; --line:#2c3430; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 520px; margin: 0 auto; padding: 32px 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; margin-top:16px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } p { color: var(--ink2); margin: 0 0 8px; }
+  label { display:block; font-size:13px; font-weight:600; margin: 12px 0 4px; }
+  input, select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:transparent; color:inherit; font:inherit; }
+  .row { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  button { margin-top:16px; width:100%; padding:12px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-weight:600; font-size:15px; cursor:pointer; }
+  .ok { color: var(--brand); font-weight: 600; } .err { color: #b42318; }
+  a { color: var(--brand); }
+</style>
+</head>
+<body>
+<main>
+  <h1>You are offline</h1>
+  <p>The agency console needs the internet for bills, EMI and customer records. You can still note an expense or income here: it stays on this device and syncs the next time you open the console online.</p>
+  <div class="card">
+    <form id="f" novalidate>
+      <div class="row">
+        <div><label for="type">Type</label><select id="type" name="type"><option value="EXPENSE">Expense</option><option value="INCOME">Income</option></select></div>
+        <div><label for="date">Date</label><input id="date" name="date" type="date" required></div>
+      </div>
+      <label for="categoryId">Category</label><select id="categoryId" name="categoryId" required></select>
+      <div class="row">
+        <div><label for="amount">Amount (₹)</label><input id="amount" name="amount" inputmode="decimal" required placeholder="0.00"></div>
+        <div><label for="mode">Paid by</label><select id="mode" name="mode"><option value="CASH">Cash</option><option value="UPI">UPI</option><option value="CARD">Card</option><option value="BANK_TRANSFER">Bank transfer</option><option value="CHEQUE">Cheque</option></select></div>
+      </div>
+      <label for="party">Paid to / received from</label><input id="party" name="party" maxlength="120">
+      <label for="notes">Notes</label><input id="notes" name="notes" maxlength="1000">
+      <button type="submit">Save on this device</button>
+      <p id="msg" role="status" style="margin-top:12px"></p>
+    </form>
+  </div>
+  <p style="margin-top:16px"><span id="pending"></span> <a href="/admin">Try the console again</a></p>
+</main>
+<script>
+(function () {
+  var Q = "bb.offline.transactions";
+  var read = function (k, d) { try { return JSON.parse(localStorage.getItem(k) || d); } catch (e) { return JSON.parse(d); } };
+  var cats = read("bb.categories", "[]");
+  var f = document.getElementById("f"), type = document.getElementById("type"), cat = document.getElementById("categoryId"), msg = document.getElementById("msg");
+  document.getElementById("date").value = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  function fill() {
+    cat.innerHTML = "";
+    var list = cats.filter(function (c) { return c.type === type.value; });
+    if (!list.length) { var o = document.createElement("option"); o.value = ""; o.textContent = "Open Income & expenses once while online to load categories"; cat.appendChild(o); return; }
+    list.forEach(function (c) { var o = document.createElement("option"); o.value = c.id; o.textContent = c.name; cat.appendChild(o); });
+  }
+  function count() { var n = read(Q, "[]").length; document.getElementById("pending").textContent = n ? n + " entr" + (n === 1 ? "y" : "ies") + " waiting to sync." : ""; }
+  type.addEventListener("change", fill); fill(); count();
+  f.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var d = Object.fromEntries(new FormData(f).entries());
+    d.amount = String(d.amount || "").replace(/[₹,\s]/g, "");
+    if (!d.categoryId) { msg.className = "err"; msg.textContent = "Pick a category."; return; }
+    if (!/^\d+(\.\d{1,2})?$/.test(d.amount) || Number(d.amount) <= 0) { msg.className = "err"; msg.textContent = "Enter an amount like 450 or 450.50."; return; }
+    d.clientRef = (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
+    var q = read(Q, "[]"); q.push(d); localStorage.setItem(Q, JSON.stringify(q));
+    msg.className = "ok"; msg.textContent = "Saved on this device. It will sync when you are back online.";
+    f.reset(); document.getElementById("date").value = d.date; fill(); count();
+  });
+  window.addEventListener("online", function () { location.href = "/admin"; });
+})();
+</script>
+</body>
+</html>
