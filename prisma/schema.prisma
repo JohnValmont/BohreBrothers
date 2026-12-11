@@ -211,7 +211,8 @@ model Purchase {
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
-  units VehicleUnit[]
+  units    VehicleUnit[]
+  payments SupplierPayment[]
 
   @@unique([supplierId, billNo])
 }
@@ -676,7 +677,9 @@ model Category {
   system    Boolean @default(false)
   color     String?
 
-  transactions Transaction[]
+  transactions   Transaction[]
+  budget         Budget?
+  recurringBills RecurringBill[]
 
   @@unique([name, type])
 }
@@ -709,6 +712,95 @@ model Transaction {
   @@index([date])
   @@index([type, date])
   @@index([sourceType, sourceId])
+}
+
+// ───────────────────────────── Owner finance: cash & bank ─────────────────────────────
+// Cash in hand and bank balances are derived, never stored: receipts (Payment), income and expense entries,
+// supplier payments and the movements below. Payment modes map to accounts in src/lib/core/owner-finance.ts.
+
+enum MoneyAccount {
+  CASH
+  BANK
+}
+
+enum MovementKind {
+  OPENING    // starting balance of an account (signed)
+  CAPITAL    // owner puts money into the business
+  DRAWING    // owner takes money out for personal use (not an expense)
+  TRANSFER   // cash deposited to bank, or withdrawn from bank to cash
+  ADJUSTMENT // cash short/excess found at day close (signed)
+}
+
+model MoneyMovement {
+  id          String        @id @default(cuid())
+  kind        MovementKind
+  account     MoneyAccount // for TRANSFER, the account the money leaves
+  toAccount   MoneyAccount? // TRANSFER only
+  amount      Decimal       @db.Decimal(14, 2) // positive, except OPENING and ADJUSTMENT which are signed
+  date        DateTime      @db.Date
+  notes       String?
+  sourceType  String? // "CASH_CLOSE" when created by a day close
+  sourceId    String?
+  createdById String?
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@index([date])
+  @@index([sourceType, sourceId])
+}
+
+model SupplierPayment {
+  id          String      @id @default(cuid())
+  purchaseId  String
+  purchase    Purchase    @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  amount      Decimal     @db.Decimal(14, 2)
+  paidOn      DateTime    @db.Date
+  mode        PaymentMode @default(BANK_TRANSFER)
+  reference   String?
+  notes       String?
+  createdById String?
+  createdAt   DateTime    @default(now())
+
+  @@index([paidOn])
+  @@index([purchaseId])
+}
+
+/// End-of-day cash count. The variance is posted as an ADJUSTMENT so the book matches the drawer.
+model CashClose {
+  id           String   @id @default(cuid())
+  date         DateTime @unique @db.Date
+  expected     Decimal  @db.Decimal(14, 2)
+  counted      Decimal  @db.Decimal(14, 2)
+  variance     Decimal  @db.Decimal(14, 2) // counted − expected
+  notes        String?
+  closedById   String?
+  closedByName String?
+  createdAt    DateTime @default(now())
+}
+
+model Budget {
+  id         String   @id @default(cuid())
+  categoryId String   @unique
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  monthly    Decimal  @db.Decimal(14, 2)
+  updatedAt  DateTime @updatedAt
+}
+
+/// A fixed monthly bill (rent, salary, electricity, loan EMI). "Mark paid" creates a normal expense entry.
+model RecurringBill {
+  id            String      @id @default(cuid())
+  name          String
+  categoryId    String
+  category      Category    @relation(fields: [categoryId], references: [id])
+  amount        Decimal     @db.Decimal(14, 2)
+  dueDay        Int // 1–28
+  mode          PaymentMode @default(BANK_TRANSFER)
+  party         String?
+  active        Boolean     @default(true)
+  lastPaidMonth String? // "2026-12"
+  lastTxnId     String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 }
 
 // ───────────────────────────── CRM, service, staff ─────────────────────────────

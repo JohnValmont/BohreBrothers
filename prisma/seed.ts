@@ -27,6 +27,51 @@ const chance = (p: number) => rnd() < p;
 
 const today = todayIST();
 
+async function seedOwnerMoney(owner: { id: string; name: string }, accountant: { id: string; name: string }, cat: (type: "INCOME" | "EXPENSE", name: string) => Promise<string>) {
+  const { balances } = await import("@/lib/server/queries/money");
+  const { closeDay } = await import("@/lib/server/services/money");
+  const today = todayIST();
+  const start = addDays(addMonthsClamped(today, -13), -20); // before the first stock purchase
+  await db.moneyMovement.createMany({ data: [
+    { kind: "OPENING", account: "CASH", amount: "45000", date: start, notes: "Opening cash in drawer", createdById: owner.id },
+    { kind: "OPENING", account: "BANK", amount: "1850000", date: start, notes: "Opening balance, SBI current account", createdById: owner.id },
+    { kind: "CAPITAL", account: "BANK", amount: "1700000", date: addDays(start, 10), notes: "Capital from Rajesh Bohre for festive stock", createdById: owner.id },
+  ] });
+  for (let mo = 12; mo >= 0; mo--) {
+    const d = addMonthsClamped(today, -mo, 7);
+    if (d <= today) await db.moneyMovement.create({ data: { kind: "DRAWING", account: "BANK", amount: "45000", date: d, notes: "Household expenses (owner)", createdById: owner.id } });
+  }
+  // Weekly cash deposit: keep about ₹30,000 in the drawer, bank the rest
+  for (let day = addDays(start, 7); day < today; day = addDays(day, 7)) {
+    const cash = (await balances(day)).CASH;
+    if (cash.gt(60000)) {
+      const amt = cash.minus(30000).div(1000).floor().times(1000);
+      await db.moneyMovement.create({ data: { kind: "TRANSFER", account: "CASH", toAccount: "BANK", amount: amt.toFixed(2), date: day, notes: "Cash deposited in bank", createdById: accountant.id } });
+    }
+  }
+  const budgets: [string, number][] = [["Rent", 28000], ["Salary", 66000], ["Electricity", 10000], ["Marketing", 10000], ["Office Supplies", 1500], ["Repairs & Maintenance", 5000]];
+  for (const [name, monthly] of budgets) await db.budget.create({ data: { categoryId: await cat("EXPENSE", name), monthly: String(monthly) } });
+  const thisMonth = toISODate(today).slice(0, 7);
+  const bills = [
+    { name: "Showroom rent", category: "Rent", amount: "28000", dueDay: 5, mode: "BANK_TRANSFER", party: "Shri Ramnarayan Properties", lastPaidMonth: thisMonth },
+    { name: "Staff salaries", category: "Salary", amount: "66000", dueDay: 1, mode: "BANK_TRANSFER", party: "Staff payroll", lastPaidMonth: thisMonth },
+    { name: "Electricity", category: "Electricity", amount: "9000", dueDay: 12, mode: "UPI", party: "MPMKVVCL", lastPaidMonth: today.getUTCDate() >= 12 ? thisMonth : null },
+    { name: "Internet & phone", category: "Other Expense", amount: "1199", dueDay: 10, mode: "UPI", party: "Airtel", lastPaidMonth: null },
+    { name: "Cleaning & water", category: "Other Expense", amount: "1500", dueDay: 20, mode: "CASH", party: "Ramu (cleaner)", lastPaidMonth: null },
+  ] as const;
+  for (const b of bills) {
+    const { category, ...rest } = b;
+    await db.recurringBill.create({ data: { ...rest, categoryId: await cat("EXPENSE", category) } });
+  }
+  // Day closes for the last six days: mostly matched, one short, one small excess
+  const variances = [0, -500, 0, 0, 120, 0];
+  for (let i = 6; i >= 1; i--) {
+    const day = addDays(today, -i);
+    const cash = (await balances(day)).CASH;
+    await closeDay({ date: toISODate(day), counted: (cash.plus(variances[6 - i]).isNegative() ? D(0) : cash.plus(variances[6 - i])).toFixed(2), notes: variances[6 - i] < 0 ? "Short — checking with counter staff" : null }, i % 2 ? accountant : owner);
+  }
+}
+
 async function wipe() {
   const tables = await db.$queryRaw<{ tablename: string }[]>`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`;
   await db.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`);
@@ -154,6 +199,9 @@ async function main() {
         amountPaid: mo === 0 ? D(totalCost).times(0.5).toFixed(2) : D(totalCost).times(1.05).toFixed(2), status: mo === 0 ? "RECEIVED" : "PAID",
       },
     });
+    // Supplier paid on 7–25 day credit (the current month's bill is half paid on delivery)
+    const paidOn = mo === 0 ? billDate : addDays(billDate, int(7, 25));
+    await db.supplierPayment.create({ data: { purchaseId: purchase.id, amount: purchase.amountPaid, paidOn: paidOn > today ? today : paidOn, mode: "BANK_TRANSFER", reference: `UTR${int(10000000, 99999999)}` } });
     if (mo !== 0) {
       await db.transaction.create({ data: { type: "EXPENSE", categoryId: await cat("EXPENSE", "Transport & Freight"), amount: String(1500 + lines.reduce((a, l) => a + l.qty, 0) * 450), date: billDate, mode: "BANK_TRANSFER", party: supplier.name, notes: "Freight on stock delivery" } });
     }
@@ -327,6 +375,9 @@ async function main() {
   // Commission paid to staff (monthly)
   const comms = await db.commission.findMany({ include: { sale: true } });
   for (const c of comms) if (c.sale.saleDate < addDays(today, -30)) await db.commission.update({ where: { id: c.id }, data: { paid: true, paidOn: addMonthsClamped(c.sale.saleDate, 1, 5) } });
+
+  // ── Owner's money: opening balances, drawings, cash deposits, budgets, monthly bills, day closes ──
+  await seedOwnerMoney(owner, accountant, cat);
 
   // ── Leads / CRM ──
   const leadStatuses = ["NEW", "NEW", "CONTACTED", "CONTACTED", "TEST_DRIVE", "NEGOTIATION", "LOST", "NEW"] as const;

@@ -18,7 +18,9 @@ An honest list, so nothing here surprises you in production. Items are grouped b
 - **SMS** is not integrated.
 - **Payment gateway / UPI collect** is not integrated. Payments are recorded manually; the UPI ID is printed on bills.
 - **Bank finance (HDFC, Bajaj etc.)** is recorded as a payment mode with financer name and loan amount; there is no lender integration or disbursement tracking beyond that.
-- **Supplier payments are not posted to the ledger as expenses.** Purchases track amount paid and balance due, and cash-flow uses them, but P&L counts vehicle cost at the time of sale (cost of goods sold), not when you pay the supplier. Input GST credit is not tracked.
+- **Supplier payments are not posted to the ledger as expenses.** They are recorded with their date and mode and reduce the cash or bank balance on Owner's money, but P&L counts vehicle cost at the time of sale (cost of goods sold), not when you pay the supplier. Input GST appears only in the GST estimate; credit is not carried between months.
+- **Owner's money balances depend on complete entries.** Cash and bank are derived, not imported from the bank. Supplier bills paid before this feature are dated on their bill date and assumed paid by bank transfer. There is no bank-statement reconciliation, and one bank account is assumed (all non-cash modes land in "Bank").
+- **Cancelled bills keep their receipts.** If a bill with a recorded receipt is cancelled and the money refunded, record the refund as an expense so the cash book stays right.
 - **Multi-branch** is not supported (one agency profile, one stock pool).
 - **Key rotation**: there is no script to re-encrypt KYC with a new `ENCRYPTION_KEY`.
 - **Two-factor login** is not implemented.
