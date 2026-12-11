@@ -8,10 +8,20 @@ import { notFound } from "next/navigation";
 import { getDict, isLocale, LOCALES } from "@/lib/i18n/dict";
 import { getAgency } from "@/lib/server/queries/public";
 import { buttonClass } from "@/components/ui";
+import { db } from "@/lib/server/db";
 import { MessageCircle, Phone } from "lucide-react";
 
 export const revalidate = 300;
-export const generateStaticParams = () => LOCALES.map((lang) => ({ lang }));
+// Prerender both languages when the database is reachable at build time. Docker image builds have no
+// database, so the pages are then rendered on first request and cached for `revalidate` seconds.
+export async function generateStaticParams() {
+  try {
+    await db.$queryRaw`SELECT 1`;
+    return LOCALES.map((lang) => ({ lang }));
+  } catch {
+    return [];
+  }
+}
 
 export const viewport: Viewport = { themeColor: "#0b4f3c" };
 
