@@ -13,13 +13,19 @@ STAMP="$(TZ=Asia/Kolkata date +%Y%m%d-%H%M%S)"
 mkdir -p "$BACKUP_DIR"
 umask 077
 
-# Prisma-style URLs may carry ?schema=public which pg_dump does not understand.
-PGURL="${DATABASE_URL%%\?*}"
+# DIRECT_URL (a session-mode or direct connection) is preferred: pg_dump cannot run through a transaction pooler
+# such as Supabase's port 6543. Prisma-style parameters (?schema=, ?pgbouncer=) are stripped because libpq rejects
+# them; SSL is required unless the host is local.
+SRC_URL="${DIRECT_URL:-$DATABASE_URL}"
+PGURL="${SRC_URL%%\?*}"
+case "$PGURL" in *@localhost*|*@127.0.0.1*|*@db:*|*@\[::1\]*) ;; *) export PGSSLMODE="${PGSSLMODE:-require}" ;; esac
 
-pg_dump --format=custom --no-owner --no-privileges --file="$BACKUP_DIR/db-$STAMP.dump.partial" "$PGURL"
+# Only the app schema: hosted Postgres (Supabase) has platform schemas the app role cannot, and need not, dump.
+pg_dump --format=custom --no-owner --no-privileges --schema="${PG_SCHEMA:-public}" --file="$BACKUP_DIR/db-$STAMP.dump.partial" "$PGURL"
 mv "$BACKUP_DIR/db-$STAMP.dump.partial" "$BACKUP_DIR/db-$STAMP.dump"
 
-if [ -d "$STORAGE_DIR" ]; then
+# Skipped when uploads live in object storage (BACKUP_SKIP_FILES=1): the bucket is the copy.
+if [ -d "$STORAGE_DIR" ] && [ -z "${BACKUP_SKIP_FILES:-}" ]; then
   tar -czf "$BACKUP_DIR/files-$STAMP.tar.gz.partial" -C "$(dirname "$STORAGE_DIR")" "$(basename "$STORAGE_DIR")"
   mv "$BACKUP_DIR/files-$STAMP.tar.gz.partial" "$BACKUP_DIR/files-$STAMP.tar.gz"
 fi
