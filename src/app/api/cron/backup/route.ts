@@ -3,7 +3,8 @@ import { cronAuthorized } from "@/lib/server/cron-auth";
 import { performBackup } from "@/lib/server/backups";
 import { audit } from "@/lib/server/audit";
 
-export const maxDuration = 600;
+// Vercel also builds this route (Hobby plan caps functions at 300 s). On Render the Node server has no such cap.
+export const maxDuration = 300;
 
 /**
  * Database backup for an external scheduler (the Render cron job) and for "Back up now" when the app's API runs on
