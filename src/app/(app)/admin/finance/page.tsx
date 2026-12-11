@@ -66,7 +66,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         <Stat label="Net profit" value={formatINR(totals.netProfit, { decimals: 0 })} tone={totals.netProfit.isNegative() ? "bad" : "good"} />
       </section>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid gap-4 xl:grid-cols-3 [&>*]:min-w-0">
         <Card className="xl:col-span-2"><CardHeader title="Monthly profit & loss" description="Income vs cost of vehicles + operating expenses" />
           <div className="p-4"><Chart title="Monthly P&L" kind="bar" data={pl} series={[{ key: "income", label: "Income" }, { key: "cogs", label: "Cost of vehicles" }, { key: "opex", label: "Operating expenses" }]} /></div></Card>
         <Card><CardHeader title="Expense breakdown" />

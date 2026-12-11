@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, Wallet, Bike, Users, ReceiptIndianRupee, CalendarClock, PhoneCall, Wrench, Truck, FileCheck2, FileText,
-  UserCog, Settings, ScrollText, DatabaseBackup, ScanLine, Store, ClipboardList,
+  UserCog, Settings, ScrollText, DatabaseBackup, ScanLine, Store, ClipboardList, Landmark, LockKeyhole,
 } from "lucide-react";
 import { can, type Permission, type Role } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,9 @@ const groups: { title: string; items: { href: string; label: string; icon: React
   ] },
   { title: "Money", items: [
     { href: "/admin/emi", label: "EMI & collections", icon: CalendarClock, perm: "emi.view" },
+    { href: "/admin/money", label: "Owner's money", icon: Landmark, perm: "money.view" },
     { href: "/admin/finance", label: "Income & expenses", icon: Wallet, perm: "finance.view" },
+    { href: "/admin/money/close", label: "Day close", icon: LockKeyhole, perm: "cash.close" },
   ] },
   { title: "Operate", items: [
     { href: "/admin/inventory", label: "Inventory", icon: Bike, perm: "inventory.view" },
@@ -40,6 +42,8 @@ const groups: { title: string; items: { href: string; label: string; icon: React
   ] },
 ];
 
+const ALL_HREFS = groups.flatMap((g) => g.items.map((i) => i.href));
+
 export function AdminNav({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
   const path = usePathname();
   const router = useRouter();
@@ -56,7 +60,8 @@ export function AdminNav({ role, onNavigate }: { role: Role; onNavigate?: () => 
             <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">{g.title}</p>
             <ul className="space-y-0.5">
               {items.map(({ href, label, icon: Icon }) => {
-                const active = href === "/admin" ? path === "/admin" : path.startsWith(href);
+                // The most specific item wins: on /admin/money/close only "Day close" is highlighted.
+                const active = href === "/admin" ? path === "/admin" : path.startsWith(href) && !ALL_HREFS.some((h) => h.length > href.length && h.startsWith(href) && path.startsWith(h));
                 return (
                   <li key={href}>
                     <Link href={href} onClick={onNavigate} onMouseEnter={warm(href)} onTouchStart={warm(href)} onFocus={warm(href)} aria-current={active ? "page" : undefined}

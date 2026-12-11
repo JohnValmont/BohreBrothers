@@ -73,7 +73,7 @@ export async function incomeBreakdown(r: Range) {
   return rows.map((x) => ({ label: x.name, amount: D(x.amount).toNumber() }));
 }
 
-/** Cash basis: money actually received (receipts + manual income) vs money paid out (expenses + supplier bills paid). */
+/** Cash basis: money actually received (receipts + manual income) vs money paid out (expenses + supplier payments, on the day paid). */
 export async function monthlyCashFlow(r: Range) {
   const inflow = await db.$queryRaw<{ m: Date; amount: string }[]>`
     SELECT date_trunc('month', m)::date AS m, SUM(a)::text AS amount FROM (
@@ -85,7 +85,7 @@ export async function monthlyCashFlow(r: Range) {
     SELECT date_trunc('month', m)::date AS m, SUM(a)::text AS amount FROM (
       SELECT t.date AS m, t.amount AS a FROM "Transaction" t WHERE ${live} AND t.type='EXPENSE' AND t.date BETWEEN ${r.from} AND ${r.to}
       UNION ALL
-      SELECT pu."billDate", pu."amountPaid" FROM "Purchase" pu WHERE pu."billDate" BETWEEN ${r.from} AND ${r.to}
+      SELECT sp."paidOn", sp.amount FROM "SupplierPayment" sp WHERE sp."paidOn" BETWEEN ${r.from} AND ${r.to}
     ) x GROUP BY 1`;
   const months: Date[] = [];
   for (let m = startOfMonth(r.from); m <= r.to; m = addMonthsClamped(m, 1, 1)) months.push(m);

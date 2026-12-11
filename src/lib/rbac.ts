@@ -8,17 +8,19 @@ export const PERMISSIONS = [
   "emi.view", "emi.manage", "payments.record",
   "leads.manage", "service.manage", "suppliers.manage", "quotations.manage",
   "staff.manage", "attendance.self", "settings.manage", "audit.view", "backup.manage", "reports.export", "catalogue.manage",
+  "money.view", "money.manage", "cash.close",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 const ALL = new Set<Permission>(PERMISSIONS);
 const MATRIX: Record<Role, Set<Permission>> = {
   OWNER: ALL,
-  MANAGER: new Set(PERMISSIONS.filter((p) => !["backup.manage", "settings.manage", "finance.delete"].includes(p))),
+  MANAGER: new Set(PERMISSIONS.filter((p) => !["backup.manage", "settings.manage", "finance.delete", "money.view", "money.manage"].includes(p))),
   ACCOUNTANT: new Set<Permission>([
     "dashboard.view", "finance.view", "finance.edit", "inventory.view", "customers.view",
     "billing.view", "billing.create", "billing.issue", "emi.view", "emi.manage", "payments.record",
     "suppliers.manage", "quotations.manage", "reports.export", "attendance.self", "audit.view",
+    "money.view", "cash.close",
   ]),
   STAFF: new Set<Permission>([
     "inventory.view", "customers.view", "customers.edit", "billing.view", "billing.create",

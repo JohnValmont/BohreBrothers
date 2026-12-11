@@ -10,7 +10,8 @@ import { audit } from "@/lib/server/audit";
 import { dateOnly } from "@/lib/core/dates";
 import { D, toMoneyString } from "@/lib/core/money";
 import { isValidGSTIN } from "@/lib/core/gst";
-import { money } from "@/lib/validation";
+import { money, PAYMENT_MODES } from "@/lib/validation";
+import { paySupplier, recordSupplierPayment, supplierPaymentSchema } from "@/lib/server/services/money";
 
 const opt = (n: number) => z.string().trim().max(n).optional().transform((v) => v || null);
 const supplierSchema = z.object({
@@ -33,30 +34,31 @@ const purchaseSchema = z.object({
   supplierId: z.string().min(1, "Pick a supplier"), billNo: z.string().trim().min(1, "Bill number required").max(40),
   billDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), taxable: money, gstAmount: money, amountPaid: z.union([money, z.literal("")]).optional().transform((v) => v || "0"),
   status: z.enum(["ORDERED", "RECEIVED", "PAID"]), notes: opt(500),
+  paidMode: z.enum(PAYMENT_MODES).refine((m) => m !== "IN_HOUSE_EMI", "Pick how you paid").default("BANK_TRANSFER"),
 });
 
 export async function savePurchase(form: FormData): Promise<ActionResult> {
   return run(async () => {
     const user = await assertPermission("suppliers.manage");
-    const d = purchaseSchema.parse(Object.fromEntries(form.entries()));
+    const { amountPaid, ...d } = purchaseSchema.parse(Object.fromEntries(form.entries()));
     const total = D(d.taxable).plus(d.gstAmount);
-    if (D(d.amountPaid).gt(total)) throw new BusinessError("Amount paid is more than the bill total.");
-    const p = await db.purchase.create({ data: { ...d, billDate: dateOnly(d.billDate), total: toMoneyString(total), status: D(d.amountPaid).eq(total) ? "PAID" : d.status } });
-    await audit({ actorId: user.id, action: "create", entity: "Purchase", entityId: p.id, summary: `Purchase bill ${p.billNo} ₹${p.total}` });
+    if (D(amountPaid).gt(total)) throw new BusinessError("Amount paid is more than the bill total.");
+    const billDate = dateOnly(d.billDate);
+    await db.$transaction(async (tx) => {
+      const p = await tx.purchase.create({ data: { ...d, billDate, total: toMoneyString(total), amountPaid: "0", status: D(amountPaid).eq(total) ? "RECEIVED" : d.status } });
+      await audit({ actorId: user.id, action: "create", entity: "Purchase", entityId: p.id, summary: `Purchase bill ${p.billNo} ₹${p.total}` }, tx);
+      if (D(amountPaid).gt(0)) await paySupplier(tx, { purchaseId: p.id, amount: amountPaid, paidOn: billDate, mode: d.paidMode, notes: "Paid with the bill" }, user);
+    });
     revalidatePath("/admin/suppliers");
+    revalidatePath("/admin/money");
   }, "Purchase bill recorded. Add its vehicles from Inventory.");
 }
 
 export async function payPurchase(form: FormData): Promise<ActionResult> {
   return run(async () => {
     const user = await assertPermission("suppliers.manage");
-    const id = String(form.get("id"));
-    const amount = money.parse(String(form.get("amount") ?? ""));
-    const p = await db.purchase.findUniqueOrThrow({ where: { id } });
-    const paid = D(p.amountPaid).plus(amount);
-    if (paid.gt(p.total)) throw new BusinessError(`Only ₹${D(p.total).minus(p.amountPaid).toFixed(2)} is due on this bill.`);
-    await db.purchase.update({ where: { id }, data: { amountPaid: toMoneyString(paid), status: paid.eq(p.total) ? "PAID" : p.status } });
-    await audit({ actorId: user.id, action: "update", entity: "Purchase", entityId: id, summary: `Paid ₹${amount} on ${p.billNo}` });
+    await recordSupplierPayment(supplierPaymentSchema.parse(Object.fromEntries(form.entries())), user);
     revalidatePath("/admin/suppliers");
+    revalidatePath("/admin/money");
   }, "Payment recorded");
 }

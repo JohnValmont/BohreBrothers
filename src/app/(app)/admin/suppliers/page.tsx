@@ -5,6 +5,7 @@ import { formatDateIN, todayIST, toISODate } from "@/lib/core/dates";
 import { D, formatINR, sum } from "@/lib/core/money";
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, Td, Th, buttonClass } from "@/components/ui";
 import { FormDialog, type FieldSpec } from "@/components/admin/form-dialog";
+import { PAYMENT_MODES, PAYMENT_MODE_LABEL } from "@/lib/validation";
 import { payPurchase, savePurchase, saveSupplier } from "./actions";
 
 export const metadata = { title: "Suppliers & purchases" };
@@ -15,6 +16,7 @@ export default async function SuppliersPage() {
     db.supplier.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { units: true } }, purchases: { select: { total: true, amountPaid: true } } } }),
     db.purchase.findMany({ orderBy: { billDate: "desc" }, take: 40, include: { supplier: { select: { name: true } }, _count: { select: { units: true } } } }),
   ]);
+  const payModes = PAYMENT_MODES.filter((m) => m !== "IN_HOUSE_EMI").map((m) => ({ value: m, label: PAYMENT_MODE_LABEL[m] }));
   const payable = sum(suppliers.flatMap((s) => s.purchases.map((p) => D(p.total).minus(p.amountPaid))));
   const supFields = (s?: (typeof suppliers)[number]): FieldSpec[] => [
     ...(s ? [{ name: "id", label: "", type: "hidden" as const, defaultValue: s.id }] : []),
@@ -33,7 +35,8 @@ export default async function SuppliersPage() {
             { name: "billNo", label: "Bill no.", required: true }, { name: "billDate", label: "Bill date", type: "date", defaultValue: toISODate(todayIST()) },
             { name: "status", label: "Status", type: "select", defaultValue: "RECEIVED", options: [{ value: "ORDERED", label: "Ordered" }, { value: "RECEIVED", label: "Received" }, { value: "PAID", label: "Paid" }] },
             { name: "taxable", label: "Taxable value ₹", inputMode: "decimal", required: true }, { name: "gstAmount", label: "GST ₹ (input credit)", inputMode: "decimal", required: true },
-            { name: "amountPaid", label: "Paid now ₹", inputMode: "decimal" }, { name: "notes", label: "Notes", type: "textarea" },
+            { name: "amountPaid", label: "Paid now ₹", inputMode: "decimal" }, { name: "paidMode", label: "Paid by", type: "select", defaultValue: "BANK_TRANSFER", options: payModes },
+            { name: "notes", label: "Notes", type: "textarea" },
           ]} />
         </>} />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
@@ -73,7 +76,13 @@ export default async function SuppliersPage() {
                     <Td align="right" className="num">{formatINR(p.total)}</Td>
                     <Td align="right" className="num">{due.gt(0) ? formatINR(due) : "—"}</Td>
                     <Td><Badge tone={p.status === "PAID" ? "good" : p.status === "ORDERED" ? "info" : "warn"}>{p.status.toLowerCase()}</Badge></Td>
-                    <Td>{due.gt(0) && <FormDialog title={`Pay ${p.billNo}`} trigger="Pay" triggerVariant="ghost" action={payPurchase} fields={[{ name: "id", label: "", type: "hidden", defaultValue: p.id }, { name: "amount", label: "Amount ₹", defaultValue: due.toFixed(2), inputMode: "decimal", full: true }]} />}</Td>
+                    <Td>{due.gt(0) && <FormDialog title={`Pay ${p.billNo}`} trigger="Pay" triggerVariant="ghost" action={payPurchase} fields={[
+                      { name: "id", label: "", type: "hidden", defaultValue: p.id },
+                      { name: "amount", label: "Amount ₹", defaultValue: due.toFixed(2), inputMode: "decimal" },
+                      { name: "paidOn", label: "Paid on", type: "date", defaultValue: toISODate(todayIST()) },
+                      { name: "mode", label: "Paid by", type: "select", defaultValue: "BANK_TRANSFER", options: payModes },
+                      { name: "reference", label: "UTR / cheque no." },
+                    ]} />}</Td>
                   </tr>
                 );
               })}</tbody>
