@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
@@ -21,6 +21,8 @@ export function TxnDialog({ categories, initial, trigger, defaultOpen }: { categ
   const toast = useToast();
   const router = useRouter();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  // Category names are not sensitive; the offline page (public/offline.html) reads them to offer quick entry.
+  useEffect(() => { try { localStorage.setItem("bb.categories", JSON.stringify(categories)); } catch { /* storage full or blocked */ } }, [categories]);
 
   function submit(form: FormData) {
     const plain = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
