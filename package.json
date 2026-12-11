@@ -11,15 +11,16 @@
     "test": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "test:e2e": "playwright test --trace off",
-    "db:migrate": "prisma migrate deploy",
+    "db:migrate": "sh scripts/migrate.sh",
     "db:seed": "tsx --require ./scripts/server-only-shim.cjs prisma/seed.ts",
     "worker": "tsx --require ./scripts/server-only-shim.cjs scripts/worker.ts",
     "backup": "bash scripts/backup.sh",
     "postinstall": "node scripts/copy-ocr-assets.mjs",
-    "create-owner": "tsx --require ./scripts/server-only-shim.cjs scripts/create-owner.ts"
+    "create-owner": "node scripts/create-owner.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
+    "@aws-sdk/client-s3": "^3.1189.0",
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@fontsource-variable/noto-sans-devanagari": "^5.3.2",
