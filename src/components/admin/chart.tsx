@@ -1,35 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
-import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from "recharts";
 import { Download, Table2, BarChart3 } from "lucide-react";
-import { formatINR, formatINRCompact } from "@/lib/core/money";
+import { formatINR } from "@/lib/core/money";
+import ChartPlot, { type Series } from "./chart-plot";
 
-export type Series = { key: string; label: string };
+export type { Series };
 type Row = Record<string, string | number>;
 
 // Fixed categorical order (CSS vars switch light/dark). Colour follows the series, never its rank.
 const COLORS = Array.from({ length: 8 }, (_, i) => `var(--chart-${i + 1})`);
 
-const tick = { fill: "var(--ink-3)", fontSize: 11 };
 const fmtMoney = (v: number | string) => formatINR(String(v), { decimals: 0 });
-
-function TooltipBox({ active, payload, label, money }: { active?: boolean; payload?: { name: string; value: number; color: string }[]; label?: string; money: boolean }) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-lg">
-      {label && <p className="mb-1 font-semibold text-ink">{label}</p>}
-      {payload.map((p) => (
-        <p key={p.name} className="flex items-center gap-2 text-ink-2">
-          <span className="size-2.5 rounded-sm" style={{ background: p.color }} aria-hidden />
-          {p.name}: <span className="num font-semibold text-ink">{money ? fmtMoney(p.value) : p.value}</span>
-        </p>
-      ))}
-    </div>
-  );
-}
 
 export function Chart({
   kind, data, series, xKey = "label", height = 260, money = true, stacked = false, title, colorOffset = 0,
@@ -45,7 +27,7 @@ export function Chart({
     download(new Blob([csv], { type: "text/csv" }), `${title}.csv`);
   }
   function exportPng() {
-    const svg = ref.current?.querySelector("svg.recharts-surface") as SVGSVGElement | null;
+    const svg = ref.current?.querySelector("svg.bb-chart") as SVGSVGElement | null;
     if (!svg) return;
     const clone = svg.cloneNode(true) as SVGSVGElement;
     const cs = getComputedStyle(document.documentElement);
@@ -88,53 +70,7 @@ export function Chart({
         </div>
       ) : (
         <div ref={ref} style={{ height }} role="img" aria-label={`${title} chart`}>
-          <ResponsiveContainer width="100%" height="100%">
-            {kind === "pie" ? (
-              <PieChart>
-                <Pie data={data} dataKey={series[0].key} nameKey={xKey} innerRadius="58%" outerRadius="88%" paddingAngle={1} stroke="var(--surface)" strokeWidth={2} cx="40%">
-                  {data.map((_, i) => <Cell key={i} fill={color(i)} />)}
-                </Pie>
-                <Tooltip content={<TooltipBox money={money} />} />
-                <Legend verticalAlign="middle" align="right" layout="vertical" content={() => (
-                  <ul className="space-y-1 text-xs">
-                    {data.map((r, i) => (
-                      <li key={i} className="flex items-center gap-2 text-ink-2">
-                        <span className="size-2.5 shrink-0 rounded-sm" style={{ background: color(i) }} aria-hidden />
-                        <span className="truncate">{r[xKey]}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )} />
-              </PieChart>
-            ) : kind === "bar" ? (
-              <BarChart data={data} barGap={2} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="0" />
-                <XAxis dataKey={xKey} tick={tick} axisLine={false} tickLine={false} />
-                <YAxis tick={tick} axisLine={false} tickLine={false} width={money ? 64 : 36} tickFormatter={(v) => (money ? formatINRCompact(String(v)) : String(v))} />
-                <Tooltip content={<TooltipBox money={money} />} cursor={{ fill: "var(--surface-2)" }} />
-                {series.length > 1 && <Legend iconType="square" iconSize={10} itemSorter={null} wrapperStyle={{ fontSize: 12 }} formatter={(v) => <span style={{ color: "var(--ink-2)" }}>{v}</span>} />}
-                {series.map((s, i) => <Bar key={s.key} dataKey={s.key} name={s.label} fill={color(i)} radius={stacked ? 0 : [4, 4, 0, 0]} stackId={stacked ? "a" : undefined} maxBarSize={36} stroke="var(--surface)" strokeWidth={stacked ? 1 : 0} />)}
-              </BarChart>
-            ) : kind === "area" ? (
-              <AreaChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke="var(--line)" />
-                <XAxis dataKey={xKey} tick={tick} axisLine={false} tickLine={false} />
-                <YAxis tick={tick} axisLine={false} tickLine={false} width={64} tickFormatter={(v) => (money ? formatINRCompact(String(v)) : String(v))} />
-                <Tooltip content={<TooltipBox money={money} />} />
-                {series.length > 1 && <Legend iconType="square" iconSize={10} itemSorter={null} wrapperStyle={{ fontSize: 12 }} formatter={(v) => <span style={{ color: "var(--ink-2)" }}>{v}</span>} />}
-                {series.map((s, i) => <Area key={s.key} type="monotone" dataKey={s.key} name={s.label} stroke={color(i)} fill={color(i)} fillOpacity={0.15} strokeWidth={2} stackId={stacked ? "a" : undefined} />)}
-              </AreaChart>
-            ) : (
-              <LineChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke="var(--line)" />
-                <XAxis dataKey={xKey} tick={tick} axisLine={false} tickLine={false} />
-                <YAxis tick={tick} axisLine={false} tickLine={false} width={64} tickFormatter={(v) => (money ? formatINRCompact(String(v)) : String(v))} />
-                <Tooltip content={<TooltipBox money={money} />} />
-                {series.length > 1 && <Legend iconType="square" iconSize={10} itemSorter={null} wrapperStyle={{ fontSize: 12 }} formatter={(v) => <span style={{ color: "var(--ink-2)" }}>{v}</span>} />}
-                {series.map((s, i) => <Line key={s.key} type="monotone" dataKey={s.key} name={s.label} stroke={color(i)} strokeWidth={2} dot={{ r: 3, strokeWidth: 2, stroke: "var(--surface)" }} activeDot={{ r: 5 }} />)}
-              </LineChart>
-            )}
-          </ResponsiveContainer>
+          <ChartPlot kind={kind} data={data} series={series} xKey={xKey} money={money} stacked={stacked} color={color} />
         </div>
       )}
     </div>
