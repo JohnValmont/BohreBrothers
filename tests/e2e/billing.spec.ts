@@ -25,3 +25,17 @@ test("create and issue a GST bill with accessories and pass-through insurance", 
   expect((await pdf.body()).subarray(0, 4).toString()).toBe("%PDF");
   errs.expectNone();
 });
+
+test("issue a bill on in-house EMI and get a repayment plan", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/billing/new");
+  await page.fill("#cust", "a"); await page.locator("#cust-list button").first().dispatchEvent("mousedown");
+  await page.focus("#unit"); await page.locator("#unit-list button").first().dispatchEvent("mousedown");
+  await page.getByLabel(/In-house EMI/).check();
+  await page.getByLabel(/^Down payment/).first().fill("30000");
+  page.on("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Save & issue invoice" }).click();
+  await page.waitForURL(/\/admin\/billing\/c[a-z0-9]{10,}$/, { timeout: 30_000 });
+  await expect(page.getByText(/In-house EMI/i).first()).toBeVisible();
+  await expect(page.locator('a[href^="/admin/emi/c"]').first()).toBeVisible();
+});

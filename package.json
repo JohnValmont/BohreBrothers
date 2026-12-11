@@ -15,7 +15,8 @@
     "db:seed": "tsx --require ./scripts/server-only-shim.cjs prisma/seed.ts",
     "worker": "tsx --require ./scripts/server-only-shim.cjs scripts/worker.ts",
     "backup": "bash scripts/backup.sh",
-    "postinstall": "node scripts/copy-ocr-assets.mjs"
+    "postinstall": "node scripts/copy-ocr-assets.mjs",
+    "create-owner": "tsx --require ./scripts/server-only-shim.cjs scripts/create-owner.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
