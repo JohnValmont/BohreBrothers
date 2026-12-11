@@ -5,7 +5,6 @@ import { mkdir, readdir, readFile, stat, unlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { DeleteObjectsCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
 import { s3 } from "./s3";
 
 export const BACKUP_NAME = /^(db|files)-\d{8}-\d{6}\.(dump|tar\.gz)$/;
@@ -26,9 +25,10 @@ export async function listBackups(): Promise<BackupItem[] | null> {
   const o = s3();
   if (o) {
     const items: BackupItem[] = [];
+    const { client, sdk } = await o.connect();
     let token: string | undefined;
     do {
-      const r = await o.client.send(new ListObjectsV2Command({ Bucket: o.bucket, Prefix: S3_PREFIX, ContinuationToken: token }));
+      const r = await client.send(new sdk.ListObjectsV2Command({ Bucket: o.bucket, Prefix: S3_PREFIX, ContinuationToken: token }));
       for (const c of r.Contents ?? []) {
         const name = c.Key?.slice(S3_PREFIX.length) ?? "";
         if (BACKUP_NAME.test(name)) items.push({ name, size: c.Size ?? 0, at: c.LastModified ?? new Date(0) });
@@ -53,7 +53,8 @@ export async function openBackup(name: string): Promise<{ body: ReadableStream; 
   const o = s3();
   if (o) {
     try {
-      const r = await o.client.send(new GetObjectCommand({ Bucket: o.bucket, Key: S3_PREFIX + name }));
+      const { client, sdk } = await o.connect();
+      const r = await client.send(new sdk.GetObjectCommand({ Bucket: o.bucket, Key: S3_PREFIX + name }));
       if (!r.Body) return null;
       return { body: r.Body.transformToWebStream(), size: r.ContentLength ?? 0 };
     } catch {
@@ -94,15 +95,16 @@ export async function performBackup(): Promise<{ ok: boolean; output: string; up
   if (!r.ok || !o) return { ...r, uploaded: [] };
   const uploaded: string[] = [];
   try {
+    const { client, sdk } = await o.connect();
     for (const name of (await readdir(dir)).filter((n) => BACKUP_NAME.test(n))) {
       const file = path.join(dir, name);
-      await o.client.send(new PutObjectCommand({ Bucket: o.bucket, Key: S3_PREFIX + name, Body: await readFile(file), ContentType: "application/octet-stream" }));
+      await client.send(new sdk.PutObjectCommand({ Bucket: o.bucket, Key: S3_PREFIX + name, Body: await readFile(file), ContentType: "application/octet-stream" }));
       await unlink(file);
       uploaded.push(name);
     }
     const cutoff = Date.now() - keepDays() * 86_400_000;
     const old = ((await listBackups()) ?? []).filter((b) => +b.at < cutoff);
-    if (old.length) await o.client.send(new DeleteObjectsCommand({ Bucket: o.bucket, Delete: { Objects: old.map((b) => ({ Key: S3_PREFIX + b.name })) } }));
+    if (old.length) await client.send(new sdk.DeleteObjectsCommand({ Bucket: o.bucket, Delete: { Objects: old.map((b) => ({ Key: S3_PREFIX + b.name })) } }));
     return { ok: true, output: r.output + `\nuploaded ${uploaded.join(", ")}; pruned ${old.length}`, uploaded };
   } catch (e) {
     return { ok: false, output: r.output + `\nupload failed: ${(e as Error).message}`, uploaded };

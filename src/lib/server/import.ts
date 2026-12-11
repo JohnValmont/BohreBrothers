@@ -1,5 +1,4 @@
 import "server-only";
-import ExcelJS from "exceljs";
 import { ZodError } from "zod";
 import { db } from "./db";
 import { audit } from "./audit";
@@ -36,6 +35,7 @@ export async function readSheet(buf: Buffer, filename: string): Promise<Record<s
   let table: string[][];
   if (/\.xlsx$/i.test(filename)) {
     if (!isZip) throw new ImportFileError("That file is not a real .xlsx workbook.");
+    const ExcelJS = (await import("exceljs")).default;
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf as unknown as ArrayBuffer);
     const ws = wb.worksheets[0];

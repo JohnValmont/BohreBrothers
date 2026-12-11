@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, Wallet, Bike, Users, ReceiptIndianRupee, CalendarClock, PhoneCall, Wrench, Truck, FileCheck2, FileText,
   UserCog, Settings, ScrollText, DatabaseBackup, ScanLine, Store, ClipboardList,
@@ -42,6 +42,10 @@ const groups: { title: string; items: { href: string; label: string; icon: React
 
 export function AdminNav({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
   const path = usePathname();
+  const router = useRouter();
+  // The menu links already prefetch each page's loading screen. Once the pointer rests on a link, a finger touches it
+  // or the keyboard focuses it, fetch the whole page too, so the click usually has nothing left to wait for.
+  const warm = (href: string) => () => router.prefetch(href, { kind: "full" });
   return (
     <nav aria-label="Admin" className="space-y-5">
       {groups.map((g) => {
@@ -55,7 +59,7 @@ export function AdminNav({ role, onNavigate }: { role: Role; onNavigate?: () => 
                 const active = href === "/admin" ? path === "/admin" : path.startsWith(href);
                 return (
                   <li key={href}>
-                    <Link href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}
+                    <Link href={href} onClick={onNavigate} onMouseEnter={warm(href)} onTouchStart={warm(href)} onFocus={warm(href)} aria-current={active ? "page" : undefined}
                       className={cn("flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition", active ? "bg-brand text-brand-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink")}>
                       <Icon className="size-4 shrink-0" aria-hidden />{label}
                     </Link>

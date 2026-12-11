@@ -1,8 +1,6 @@
 import "server-only";
 import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
-import { fileTypeFromBuffer } from "file-type";
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { s3 } from "./s3";
 import { decryptBuffer, encryptBuffer, randomToken, sha256 } from "./crypto";
 import { env } from "./env";
@@ -24,11 +22,11 @@ type Backend = { put(key: string, data: Buffer): Promise<void>; get(key: string)
 function backend(): Backend {
   const o = s3();
   if (o) {
-    const { client, bucket: Bucket, prefix } = o;
+    const { bucket: Bucket, prefix } = o;
     return {
-      async put(key, data) { await client.send(new PutObjectCommand({ Bucket, Key: prefix + key, Body: data, ContentType: "application/octet-stream" })); },
-      async get(key) { const r = await client.send(new GetObjectCommand({ Bucket, Key: prefix + key })); return Buffer.from(await r.Body!.transformToByteArray()); },
-      async del(key) { await client.send(new DeleteObjectCommand({ Bucket, Key: prefix + key })); },
+      async put(key, data) { const { client, sdk } = await o.connect(); await client.send(new sdk.PutObjectCommand({ Bucket, Key: prefix + key, Body: data, ContentType: "application/octet-stream" })); },
+      async get(key) { const { client, sdk } = await o.connect(); const r = await client.send(new sdk.GetObjectCommand({ Bucket, Key: prefix + key })); return Buffer.from(await r.Body!.transformToByteArray()); },
+      async del(key) { const { client, sdk } = await o.connect(); await client.send(new sdk.DeleteObjectCommand({ Bucket, Key: prefix + key })); },
     };
   }
   return {
@@ -47,6 +45,7 @@ export async function storeUpload(file: File): Promise<{ storageKey: string; mim
   if (file.size === 0) throw new UploadError("The file is empty.");
   if (file.size > max) throw new UploadError(`Files must be under ${env().MAX_UPLOAD_MB} MB.`);
   const buf = Buffer.from(await file.arrayBuffer());
+  const { fileTypeFromBuffer } = await import("file-type");
   const type = await fileTypeFromBuffer(buf);
   if (!type || !(ALLOWED_MIME as readonly string[]).includes(type.mime)) {
     throw new UploadError("Only JPG, PNG, WebP images and PDF files are accepted.");
