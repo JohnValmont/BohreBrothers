@@ -13,24 +13,24 @@
   --surface-2: #efeadf;
   --ink: #15201c;
   --ink-2: #47524d;
-  --ink-3: #7b847f;
+  --ink-3: #5f6863; /* ≥4.5:1 on bg, surface and surface-2 (WCAG AA for small text) */
   --line: #ddd6c8;
   --brand: #0b4f3c;
   --brand-ink: #f3f7f1;
   --brand-soft: #dcebe3;
-  --accent: #e2702a;
+  --accent: #c25418; /* white text on it: 4.6:1 */
   --accent-ink: #ffffff;
   --accent-soft: #fbe6d6;
   --charge: #c4ec4c;
   --good: #1d7a4f;
   --good-soft: #dff2e7;
-  --warn: #a86400;
+  --warn: #8f5500; /* ≥5:1 on warn-soft, surface and surface-2 */
   --warn-soft: #fbefd5;
   --bad: #b42318;
   --bad-soft: #fde4e1;
   --info: #1f5fa8;
   --info-soft: #e0ecfa;
-  --ring: #e2702a;
+  --ring: #c25418;
   /* categorical series order validated with the dataviz CVD checker (light surface) */
   --chart-1: #257de0;
   --chart-2: #f47230;
@@ -98,8 +98,9 @@
   --color-bad-soft: var(--bad-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
-  --font-display: "Bricolage Grotesque Variable", "Noto Sans Devanagari Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Instrument Sans Variable", "Noto Sans Devanagari Variable", ui-sans-serif, system-ui, sans-serif;
+  /* --f-* come from next/font (src/fonts/index.ts), set on <html> by each root layout. */
+  --font-display: var(--f-display-ext), var(--f-deva), var(--f-display), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--f-sans-ext), var(--f-deva), var(--f-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --radius-card: 14px;
 }
@@ -135,12 +136,26 @@ body {
     @apply border-bad focus:ring-bad/25;
   }
   .card {
-    @apply rounded-[var(--radius-card)] border border-line bg-surface;
+    /* min-w-0: as a grid or flex child, a card shrinks to its column and lets its table scroll inside it,
+       instead of pushing the whole page sideways. */
+    @apply min-w-0 rounded-[var(--radius-card)] border border-line bg-surface;
   }
   .grain {
     background-image: radial-gradient(color-mix(in oklab, var(--ink) 6%, transparent) 1px, transparent 1px);
     background-size: 18px 18px;
   }
+}
+
+/*
+  Phones. Outside @layer on purpose, so these win over Tailwind utilities on individual elements.
+  - 16 px form text: iPhone Safari zooms the whole page in when a field under 16 px gets focus. Big fields keep their size.
+  - Links and buttons in table rows get at least ~34 px of height to tap, instead of a single 18 px line of text.
+*/
+@media (max-width: 639px) {
+  .field-input:not(.text-lg):not(.text-xl):not(.text-2xl) { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  td a, td button { display: inline-block; padding-block: 0.5rem; }
 }
 
 /* Print: invoices and reports print cleanly from the browser too */
