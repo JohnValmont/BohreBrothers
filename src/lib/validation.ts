@@ -2,6 +2,10 @@ import { z } from "zod";
 import { isValidAadhaar, isValidIndianMobile, isValidPAN, normalizePhone } from "./core/ids";
 import { isValidGSTIN } from "./core/gst";
 
+// Zod otherwise probes `new Function` to decide whether to compile validators, which our Content-Security-Policy
+// blocks (no 'unsafe-eval') and the browser reports as a violation on every form page. Skip the probe.
+z.config({ jitless: true });
+
 // Shared by client forms and server actions so both sides enforce the same rules.
 
 const trimmed = (max = 200) => z.string().trim().max(max);

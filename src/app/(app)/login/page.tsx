@@ -22,14 +22,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
         <p className="relative text-sm opacity-70">Authorised staff only. Activity is logged.</p>
       </div>
-      <div className="flex items-center justify-center p-6">
+      <main className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm">
           <h1 className="font-display text-2xl font-semibold">Sign in</h1>
           <p className="mb-6 mt-1 text-sm text-ink-2">Use your staff account.</p>
           <LoginForm next={next} />
-          <p className="mt-8 text-center text-sm text-ink-3"><Link href="/en" className="hover:text-ink">← Back to website</Link></p>
+          <p className="mt-8 text-center text-sm text-ink-3"><Link href="/en" className="inline-block py-1.5 hover:text-ink">← Back to website</Link></p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

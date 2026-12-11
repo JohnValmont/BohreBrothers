@@ -55,7 +55,7 @@ export default async function ModelPage({ params }: { params: Promise<{ lang: st
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productLd).replace(/</g, "\\u003c") }} />
-      <Link href={`/${lang}#models`} className="text-sm text-ink-2 hover:text-ink">← {c.back}</Link>
+      <Link href={`/${lang}#models`} className="inline-block py-1.5 text-sm text-ink-2 hover:text-ink">← {c.back}</Link>
       <div className="mt-6 grid gap-10 lg:grid-cols-[1.2fr_1fr]">
         <ModelGallery name={m.name} kind={m.category} colors={colorsOf(m)} photos={(Array.isArray(m.gallery) ? m.gallery : []) as { url: string; alt?: string }[]} label={c.colours} />
         <div>

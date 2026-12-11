@@ -1,7 +1,5 @@
-import "@fontsource-variable/bricolage-grotesque";
-import "@fontsource-variable/instrument-sans";
-import "@fontsource-variable/noto-sans-devanagari";
 import "../globals.css";
+import { fontVariables } from "@/fonts";
 import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "@/components/theme";
 
@@ -16,7 +14,7 @@ export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme
 
 export default function AppRoot({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN" suppressHydrationWarning>
+    <html lang="en-IN" className={fontVariables} suppressHydrationWarning>
       <body className="min-h-dvh">
         <ThemeProvider>{children}</ThemeProvider>
       </body>

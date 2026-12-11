@@ -1,7 +1,5 @@
-import "@fontsource-variable/bricolage-grotesque";
-import "@fontsource-variable/instrument-sans";
-import "@fontsource-variable/noto-sans-devanagari";
 import "../../globals.css";
+import { fontVariables } from "@/fonts";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -48,7 +46,7 @@ export default async function SiteLayout({ children, params }: { children: React
   const wa = agency?.whatsapp ?? agency?.phone ?? "";
   const other = lang === "en" ? "hi" : "en";
   return (
-    <html lang={lang === "hi" ? "hi-IN" : "en-IN"}>
+    <html lang={lang === "hi" ? "hi-IN" : "en-IN"} className={fontVariables}>
       <body className="min-h-dvh">
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
         <header className="sticky top-0 z-40 border-b border-line/70 bg-bg/85 backdrop-blur-md">
@@ -83,13 +81,13 @@ export default async function SiteLayout({ children, params }: { children: React
             </div>
             <div>
               <p>{t.visit.hours}</p>
-              {agency?.phone && <p className="mt-2"><a className="hover:text-ink" href={`tel:+91${agency.phone}`}>+91 {agency.phone}</a></p>}
-              {agency?.email && <p><a className="hover:text-ink" href={`mailto:${agency.email}`}>{agency.email}</a></p>}
+              {agency?.phone && <p className="mt-1"><a className="inline-block py-1.5 hover:text-ink" href={`tel:+91${agency.phone}`}>+91 {agency.phone}</a></p>}
+              {agency?.email && <p><a className="inline-block py-1.5 hover:text-ink" href={`mailto:${agency.email}`}>{agency.email}</a></p>}
             </div>
             <div className="sm:text-right">
               {agency?.gstin && <p>{t.footer.gst}: <span className="font-mono">{agency.gstin}</span></p>}
               <p className="mt-2">© {new Date().getFullYear()} Bohre Brothers. {t.footer.rights}</p>
-              <p className="mt-2"><Link href="/login" className="underline-offset-4 hover:underline">{t.nav.staff}</Link></p>
+              <p className="mt-1"><Link href="/login" className="inline-block py-1.5 underline-offset-4 hover:underline">{t.nav.staff}</Link></p>
             </div>
           </div>
         </footer>
