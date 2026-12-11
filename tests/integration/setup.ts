@@ -1,6 +1,12 @@
 import { db } from "@/lib/server/db";
 
 export async function resetDb() {
+  // These tests TRUNCATE every table. Refuse unless the database is clearly a test one, so a shell that still has
+  // the live (e.g. Supabase) DATABASE_URL loaded cannot wipe the shop's data.
+  const dbName = new URL(process.env.DATABASE_URL ?? "postgresql://x/none").pathname.slice(1);
+  if (!/test/i.test(dbName) && process.env.ALLOW_DB_RESET !== "1") {
+    throw new Error(`Integration tests wipe the database. "${dbName}" does not look like a test database; use one whose name contains "test" (or set ALLOW_DB_RESET=1).`);
+  }
   const tables = await db.$queryRaw<{ tablename: string }[]>`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`;
   await db.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`);
 }

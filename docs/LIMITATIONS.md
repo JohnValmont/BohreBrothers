@@ -7,7 +7,7 @@ An honest list, so nothing here surprises you in production. Items are grouped b
 - **Placeholder business data.** GSTIN, PAN, bank account, address, phone, logo, warranty and terms text, and the vehicle catalogue (names, prices, specs, photos) are invented. Vehicle images are drawn illustrations, not product photos. Replace them in Settings and Website catalogue.
 - **Demo accounts.** Remove or change every `@bohre.demo` user (password `Demo@12345`), or skip the seed and use `npm run create-owner`.
 - **Get the bill format checked by your CA.** The tax invoice follows CGST Rule 46 fields as I understand them (GSTIN, HSN, place of supply, taxable value, rate and amount per tax, amount in words, signature). HSN codes and GST rates in the seed (5% for EVs, 18% for accessories) are common but must be confirmed for your products.
-- **Off-site backups.** The app makes nightly backups on the same server. Copying them elsewhere is your job (see DEPLOYMENT.md). Keep `ENCRYPTION_KEY` and `HMAC_KEY` safe; losing them means losing KYC data and uploaded files.
+- **Off-site backups.** The app makes nightly backups on the same server, or in the same Supabase project on the Vercel + Render + Supabase setup. Copying them elsewhere is your job (see DEPLOYMENT.md). Keep `ENCRYPTION_KEY` and `HMAC_KEY` safe; losing them means losing KYC data and uploaded files.
 - **HTTPS.** Run behind a TLS reverse proxy. Login cookies are `Secure` in production.
 
 ## Not built (out of scope or needs a provider account)
@@ -31,11 +31,14 @@ An honest list, so nothing here surprises you in production. Items are grouped b
 - **GST written on paper bills is often 5% of the total.** On bill no. 011, ₹3,250 is 5% of ₹65,000; GST included in a ₹65,000 price is ₹3,095.24. The scanner points this out and the saved bill uses the correct figure with the same total.
 - **AI document reading** is optional and was **not exercised end to end** during development because no API key was available. The code is type-checked, and the route's sign-in, same-origin and "not configured" responses were tested; the image check, the API call and the parsing of its answer were not. Treat it as unverified until you try it with a key. It sends the image to Anthropic (see SECURITY.md). It enables Anthropic's server-side refusal fallback by default.
 - **Offline mode** covers adding income/expense entries only. Bills, EMI payments and customer records need a connection, by design (numbering and stock must be checked on the server).
-- **Rate limits** for the enquiry form, exports and AI scans are in memory, per process. Login throttling is in the database.
+- **Rate limits** for the enquiry form, exports and AI scans are in memory, per process. Login throttling is in the database. On Vercel each function instance has its own memory, so the enquiry-form limit there is loose (exports and AI scans run on the single Render instance, where it holds).
 - **Late fees** are accrued when the daily job or a payment touches a plan. If the worker is not running, overdue amounts on screen may lag until a payment or the cron endpoint runs.
 - **Hindi website text** was written by me, not by a native copywriter. Have someone review it.
 - **Email** needs your SMTP server. Delivery and spam placement are up to that provider.
 - **Docker image build was not run in the development sandbox** because its network blocked Debian's package mirror. The Dockerfile was checked by running the standalone output the same way the image does (pages, API, OCR files and service worker served correctly), and CI builds both images on every pull request. Watch the first CI run.
+- **Vercel + Render split** was tested locally with two production builds and an S3-compatible stand-in for Supabase Storage, not on the real hosts. Taken from the hosts' documentation and not yet observed: Vercel forwarding cookies and `x-forwarded-host` to Render, and how long Vercel's proxy waits while a sleeping free Render instance starts (if it gives up first, the browser shows an error and a retry a minute later works). The first deploy will show these.
+- **Upload size on Vercel** is capped at 4 MB (`MAX_UPLOAD_MB=4`) because Vercel functions reject request bodies over 4.5 MB. Phone photos of documents are usually 1–4 MB; larger ones are refused with a clear message.
+- **Backups in the bucket are not encrypted separately.** The bucket is private and Supabase encrypts storage at rest; KYC numbers and documents inside a dump are already encrypted by the app, but names, phone numbers and addresses are plain. Anyone with the bucket's access key can read the dumps, so treat that key like the database password.
 - **Load**: built and tested for one showroom (hundreds of sales a year). Reports run SQL aggregates on the fly; that is fine at this scale but was not load-tested.
 
 ## What was verified, and how

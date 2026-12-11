@@ -5,7 +5,8 @@ import { assertPermission } from "@/lib/server/auth";
 import { run, type ActionResult } from "@/lib/server/action";
 import { BusinessError } from "@/lib/server/services/billing";
 import { audit } from "@/lib/server/audit";
-import { backupDir, runBackupScript } from "@/lib/server/backups";
+import { backupsEnabled, performBackup } from "@/lib/server/backups";
+import { env } from "@/lib/server/env";
 import { IMPORT_TYPES, ImportFileError, runImport, type ImportReport, type ImportType } from "@/lib/server/import";
 import type { Permission } from "@/lib/rbac";
 
@@ -32,10 +33,21 @@ export async function importFile(form: FormData): Promise<ActionResult<ImportRep
 export async function backupNow(): Promise<ActionResult> {
   return run(async () => {
     const user = await assertPermission("backup.manage");
-    if (!backupDir()) throw new BusinessError("Set BACKUP_DIR on the server to enable backups.");
-    const r = await runBackupScript();
-    await audit({ actorId: user.id, action: r.ok ? "backup" : "backup_failed", entity: "Backup", summary: r.ok ? "Manual backup completed" : `Manual backup failed: ${r.output.slice(-300)}` });
-    if (!r.ok) throw new BusinessError("Backup failed. Check that pg_dump is installed and DATABASE_URL is reachable. Details are in the audit log.");
+    const api = process.env.API_ORIGIN;
+    if (api) {
+      // Pages run on a serverless host without pg_dump: ask the API server (which audits the run) to take it.
+      const res = await fetch(new URL("/api/cron/backup", api), {
+        method: "POST",
+        headers: { Authorization: `Bearer ${env().CRON_SECRET}`, "x-backup-requested-by": user.id },
+        signal: AbortSignal.timeout(280_000),
+      }).catch(() => null);
+      if (!res?.ok) throw new BusinessError("Backup failed on the API server. Details are in the audit log.");
+    } else {
+      if (!backupsEnabled()) throw new BusinessError("Set BACKUP_DIR or S3_BUCKET on the server to enable backups.");
+      const r = await performBackup();
+      await audit({ actorId: user.id, action: r.ok ? "backup" : "backup_failed", entity: "Backup", summary: r.ok ? `Manual backup completed${r.uploaded.length ? `: ${r.uploaded.join(", ")}` : ""}` : `Manual backup failed: ${r.output.slice(-300)}` });
+      if (!r.ok) throw new BusinessError("Backup failed. Check that pg_dump is installed and the database is reachable. Details are in the audit log.");
+    }
     revalidatePath("/admin/backup");
   }, "Backup completed");
 }

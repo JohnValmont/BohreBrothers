@@ -2,6 +2,8 @@ import "server-only";
 import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { fileTypeFromBuffer } from "file-type";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { s3 } from "./s3";
 import { decryptBuffer, encryptBuffer, randomToken, sha256 } from "./crypto";
 import { env } from "./env";
 
@@ -10,6 +12,31 @@ export const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "applicati
 export class UploadError extends Error {}
 
 const root = () => path.resolve(env().STORAGE_DIR);
+const KEY_RE = /^\d{4}\/\d{2}\/[\w-]+\.bin$/;
+
+/**
+ * Where encrypted bytes live. Local disk by default; any S3-compatible bucket (AWS S3, Cloudflare R2,
+ * Backblaze B2, MinIO) when S3_BUCKET is set, which serverless hosts such as Vercel need because
+ * their filesystem does not persist. Files are encrypted before they leave the app either way.
+ */
+type Backend = { put(key: string, data: Buffer): Promise<void>; get(key: string): Promise<Buffer>; del(key: string): Promise<void> };
+
+function backend(): Backend {
+  const o = s3();
+  if (o) {
+    const { client, bucket: Bucket, prefix } = o;
+    return {
+      async put(key, data) { await client.send(new PutObjectCommand({ Bucket, Key: prefix + key, Body: data, ContentType: "application/octet-stream" })); },
+      async get(key) { const r = await client.send(new GetObjectCommand({ Bucket, Key: prefix + key })); return Buffer.from(await r.Body!.transformToByteArray()); },
+      async del(key) { await client.send(new DeleteObjectCommand({ Bucket, Key: prefix + key })); },
+    };
+  }
+  return {
+    async put(key, data) { const full = path.join(root(), key); await mkdir(path.dirname(full), { recursive: true }); await writeFile(full, data, { mode: 0o600 }); },
+    async get(key) { return readFile(path.join(root(), key)); },
+    async del(key) { await unlink(path.join(root(), key)); },
+  };
+}
 
 /**
  * Validates by magic bytes (never trusts the browser's Content-Type or the file name), caps size,
@@ -26,19 +53,17 @@ export async function storeUpload(file: File): Promise<{ storageKey: string; mim
   }
   const now = new Date();
   const storageKey = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${randomToken(18)}.bin`;
-  const full = path.join(root(), storageKey);
-  await mkdir(path.dirname(full), { recursive: true });
-  await writeFile(full, encryptBuffer(buf), { mode: 0o600 });
+  await backend().put(storageKey, encryptBuffer(buf));
   const safeName = file.name.replace(/[^\w.\- ]+/g, "_").slice(0, 120) || `upload.${type.ext}`;
   return { storageKey, mime: type.mime, size: buf.length, sha256: sha256(buf), fileName: safeName };
 }
 
 export async function readStored(storageKey: string): Promise<Buffer> {
-  if (!/^\d{4}\/\d{2}\/[\w-]+\.bin$/.test(storageKey)) throw new Error("Bad storage key");
-  return decryptBuffer(await readFile(path.join(root(), storageKey)));
+  if (!KEY_RE.test(storageKey)) throw new Error("Bad storage key");
+  return decryptBuffer(await backend().get(storageKey));
 }
 
 export async function deleteStored(storageKey: string) {
-  if (!/^\d{4}\/\d{2}\/[\w-]+\.bin$/.test(storageKey)) return;
-  await unlink(path.join(root(), storageKey)).catch(() => {});
+  if (!KEY_RE.test(storageKey)) return;
+  await backend().del(storageKey).catch(() => {});
 }

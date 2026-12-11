@@ -27,7 +27,7 @@ export const viewport: Viewport = { themeColor: "#0b4f3c" };
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { lang } = await params;
-  const base = process.env.APP_URL ?? "http://localhost:3000";
+  const base = process.env.APP_URL ?? process.env.RENDER_EXTERNAL_URL ?? "http://localhost:3000";
   const hi = lang === "hi";
   return {
     metadataBase: new URL(base),

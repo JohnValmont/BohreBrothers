@@ -32,6 +32,8 @@ npm run worker              # optional: daily reminders and nightly backups
 
 Or with Docker: `cp .env.example .env`, fill it in, then `docker compose up -d --build` (details in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
+Production runs on **Vercel** (pages) + **Render** (API, reminders, backups) + **Supabase** (PostgreSQL and file storage), configured by `vercel.json` and `render.yaml`. The step-by-step setup is in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#option-a-vercel-pages--render-api-and-jobs--supabase-database-and-files).
+
 ### Demo logins
 
 All demo accounts use the password `Demo@12345`. Change or deactivate them before going live.
