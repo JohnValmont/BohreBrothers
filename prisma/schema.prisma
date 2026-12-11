@@ -233,7 +233,7 @@ model VehicleUnit {
   motorNo       String       @unique
   batteryNo     String       @unique
   chargerNo     String?
-  purchasePrice Decimal      @db.Decimal(14, 2) // landed cost incl. GST
+  purchasePrice Decimal      @db.Decimal(14, 2) // landed cost excluding GST (input GST is claimed as credit)
   supplierId    String?
   supplier      Supplier?    @relation(fields: [supplierId], references: [id])
   purchaseId    String?
