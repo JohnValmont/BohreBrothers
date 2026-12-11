@@ -1,0 +1,82 @@
+# Render Blueprint: the API server and scheduled jobs for Bohre Brothers EV.
+# Pages are served by Vercel, which forwards every /api request here (API_ORIGIN, see docs/DEPLOYMENT.md).
+# The database and uploaded files live in Supabase (Singapore, ap-southeast-1); keep all three in Singapore.
+#
+# Create it in the Render dashboard: New > Blueprint > pick this repository. Render asks for each `sync: false`
+# value. ENCRYPTION_KEY, HMAC_KEY and CRON_SECRET are generated once; copy them to Vercel exactly as generated.
+
+services:
+  - type: web
+    name: bohre-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: singapore
+    # Starter or above: the free plan sleeps after 15 idle minutes (a ~1 minute first request) and has no
+    # pre-deploy command, which is what applies database migrations before each new version goes live.
+    plan: starter
+    healthCheckPath: /api/health
+    preDeployCommand: sh scripts/migrate.sh
+    autoDeploy: true
+    envVars:
+      - key: SERVE_API_ONLY
+        value: "1"
+      - key: APP_URL # the public site address on Vercel, e.g. https://bohre-brothers.vercel.app
+        sync: false
+      - key: DATABASE_URL # Supabase transaction pooler, port 6543, ending ?pgbouncer=true&connection_limit=5&sslmode=require
+        sync: false
+      - key: DIRECT_URL # Supabase session pooler, port 5432, ending ?sslmode=require (migrations and pg_dump)
+        sync: false
+      - key: ENCRYPTION_KEY
+        generateValue: true
+      - key: HMAC_KEY
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: S3_BUCKET
+        value: bohre-files
+      - key: S3_ENDPOINT # https://<project-ref>.storage.supabase.co/storage/v1/s3
+        sync: false
+      - key: S3_REGION # the Supabase project's region, e.g. ap-south-1
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_FORCE_PATH_STYLE
+        value: "true"
+      - key: MAX_UPLOAD_MB
+        value: "4"
+      - key: BACKUP_KEEP_DAYS
+        value: "14"
+
+  # 08:30 IST every day (Render schedules are UTC). Every reminder has a dedupe key, so a re-run is harmless.
+  - type: cron
+    name: bohre-reminders
+    runtime: node
+    region: singapore
+    plan: starter
+    schedule: "0 3 * * *"
+    buildCommand: node --version
+    startCommand: node scripts/trigger.mjs reminders
+    envVars:
+      - key: API_HOSTPORT
+        fromService: { type: web, name: bohre-api, property: hostport }
+      - key: CRON_SECRET
+        fromService: { type: web, name: bohre-api, envVarKey: CRON_SECRET }
+
+  # 02:15 IST every day (20:45 UTC the previous evening): pg_dump on the API server, uploaded to the bucket's
+  # backups/ folder, older than BACKUP_KEEP_DAYS pruned.
+  - type: cron
+    name: bohre-backup
+    runtime: node
+    region: singapore
+    plan: starter
+    schedule: "45 20 * * *"
+    buildCommand: node --version
+    startCommand: node scripts/trigger.mjs backup
+    envVars:
+      - key: API_HOSTPORT
+        fromService: { type: web, name: bohre-api, property: hostport }
+      - key: CRON_SECRET
+        fromService: { type: web, name: bohre-api, envVarKey: CRON_SECRET }

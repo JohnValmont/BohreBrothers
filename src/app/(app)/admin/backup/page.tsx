@@ -22,12 +22,12 @@ export default async function BackupPage() {
       <PageHeader title="Backup & import" description="Nightly database backups, a portable data snapshot, and bulk import from Excel or CSV." />
       <div className="grid gap-6">
         <Card>
-          <CardHeader title="Database backups" description="A full PostgreSQL dump plus uploaded files, taken every night at 2:15 AM IST by the worker. Keep a copy off this machine." />
+          <CardHeader title="Database backups" description="A full PostgreSQL dump taken every night at 2:15 AM IST. With cloud storage the dumps go to the private backups folder of your bucket; otherwise they stay on the server disk, so copy them elsewhere." />
           <div className="flex flex-wrap gap-2 px-5 pb-4">
             {backups !== null && <ActionButton variant="accent" action={backupNow}><DatabaseBackup className="size-4" aria-hidden /> Back up now</ActionButton>}
           </div>
           {backups === null ? (
-            <EmptyState icon={<DatabaseBackup className="size-5" />} title="Backups are not configured" description="Set BACKUP_DIR on the server and run the worker (see docs/DEPLOYMENT.md). Until then, use the JSON snapshot or your host's database backups." />
+            <EmptyState icon={<DatabaseBackup className="size-5" />} title="Backups are not configured" description="Set S3_BUCKET (cloud storage) or BACKUP_DIR on the server and schedule the backup job (see docs/DEPLOYMENT.md). Until then, use the JSON snapshot or your host's database backups." />
           ) : backups.length ? (
             <Table>
               <thead><tr><Th>File</Th><Th>Taken</Th><Th align="right">Size</Th><Th /></tr></thead>

@@ -1,8 +1,8 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { env } from "./env";
+import { env, parseKey } from "./env";
 
-const key = () => Buffer.from(env().ENCRYPTION_KEY, "hex");
+const key = () => parseKey(env().ENCRYPTION_KEY)!;
 
 /** AES-256-GCM. Output: v1.<iv>.<tag>.<ciphertext> (base64url). */
 export function encryptString(plain: string): string {

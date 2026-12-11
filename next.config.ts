@@ -16,14 +16,23 @@ const csp = [
   "object-src 'none'",
 ].join("; ");
 
+// Split deployment: when API_ORIGIN is set at build time (on Vercel), every /api request is proxied to that server
+// (the Render service), same-origin from the browser's point of view, so cookies and CSRF checks keep working.
+const apiOrigin = process.env.API_ORIGIN?.replace(/\/+$/, "");
+if (apiOrigin && !/^https?:\/\/[^/]+$/.test(apiOrigin)) throw new Error("API_ORIGIN must be an origin such as https://bohre-api.onrender.com");
+
 const nextConfig: NextConfig = {
-  output: "standalone",
+  // Vercel packages the app itself; standalone output is for the Docker image (Render, docker compose).
+  output: process.env.VERCEL ? undefined : "standalone",
   poweredByHeader: false,
   serverExternalPackages: ["@node-rs/argon2", "@react-pdf/renderer", "exceljs", "@prisma/client"],
   outputFileTracingIncludes: { "/**": ["./assets/fonts/**"] },
   experimental: { serverActions: { bodySizeLimit: "10mb" } },
   turbopack: {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
+  },
+  async rewrites() {
+    return apiOrigin ? { beforeFiles: [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }], afterFiles: [], fallback: [] } : [];
   },
   async redirects() {
     return [{ source: "/", destination: "/en", permanent: false }];
