@@ -26,6 +26,17 @@ What you see in the left menu depends on your role. If something in this guide i
 
 Staff can prepare bills; issuing needs an accountant, manager or owner.
 
+### Entering a handwritten bill
+
+For a sale written on the paper bill pad: Billing → **Scan paper bill**.
+
+1. Lay the bill flat in good light and take the photo so it fills the frame.
+2. Press **Read handwriting with AI** (needs the AI key set up; otherwise press **Type it in instead**).
+3. Read the yellow box at the top. It lists anything that does not add up (for example rate + GST ≠ total, or the payments listed not matching "जमा") and every value the AI was unsure of. Those fields are marked **check** or **fix**.
+4. Compare every field with the paper, above all the mobile number, chassis, motor and battery numbers, and the amounts. Add one payment row per dated deposit, so each gets its own receipt with its own date.
+5. If the chassis is not in stock yet, choose the model and enter the purchase cost (managers and owners only).
+6. Tick **I have compared every field…**, then **Save & issue bill** (or **Save as draft**). The customer is found by mobile number or added, the photo is kept on the customer's documents, and the paper bill number is printed in the bill's notes.
+
 ### Changing or cancelling a bill
 
 - A draft can be edited or discarded freely.

@@ -22,6 +22,12 @@ export function AdminShell({ user, unread, logout, children }: { user: { name: s
   const online = useOnline();
   useEffect(() => {
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") navigator.serviceWorker.register("/sw.js").catch(() => {});
+    // The API server (Render free plan) sleeps after 15 idle minutes and takes about a minute to wake. Nudge it as soon
+    // as someone opens the console, and every 10 minutes while a tab is open, so searches and scans do not hang.
+    const wake = () => { if (document.visibilityState === "visible") fetch("/api/health", { cache: "no-store" }).catch(() => {}); };
+    wake();
+    const t = setInterval(wake, 10 * 60 * 1000);
+    return () => clearInterval(t);
   }, []);
   const brand = (
     <Link href="/admin" className="flex items-center gap-2.5 px-3">

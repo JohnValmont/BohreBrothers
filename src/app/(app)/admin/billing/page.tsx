@@ -35,7 +35,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Billing" description="GST invoices with gapless numbering per financial year. Issued bills are versioned; numbers are never reused."
-        actions={<>{can(user.role, "billing.create") && <LinkButton href="/admin/scan" variant="secondary">Scan a document</LinkButton>}{can(user.role, "billing.create") && <LinkButton href="/admin/billing/new" variant="accent">New bill</LinkButton>}</>} />
+        actions={<>{can(user.role, "billing.create") && <LinkButton href="/admin/scan/bill" variant="secondary">Scan paper bill</LinkButton>}{can(user.role, "billing.create") && <LinkButton href="/admin/billing/new" variant="accent">New bill</LinkButton>}</>} />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Stat label="Invoices this month" value={String(m?.n ?? 0)} />
         <Stat label="Billed this month" value={formatINR(m?.total ?? 0)} />

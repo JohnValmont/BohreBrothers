@@ -66,7 +66,8 @@ The project already exists and the private bucket `bohre-files` has been created
    Use the same three values on Vercel. **Keep them in your password manager**: losing `ENCRYPTION_KEY` makes stored
    KYC numbers and documents unreadable, for good.
 3. Optional, on `bohre-api` → Environment: `SMTP_*` and `NOTIFY_EMAIL` (reminder emails), `WHATSAPP_TOKEN` and
-   `WHATSAPP_PHONE_ID`, `ANTHROPIC_API_KEY` ("Read with AI" on the Scan page).
+   `WHATSAPP_PHONE_ID`, `ANTHROPIC_API_KEY` ("Read with AI" on the Scan page, and reading handwritten bills). It is needed on Render only:
+   the AI call runs there, and the Vercel pages show the AI buttons whenever `API_ORIGIN` is set.
 4. Apply. The first deploy builds the image (~5–10 minutes), then the container runs `scripts/migrate.sh` (creates
    the tables) and starts. Check `https://bohre-api.onrender.com/api/health` (your service's address) returns `{"ok":true}`.
 5. **Owner account**: on a paid instance, `bohre-api` → **Shell**, then
