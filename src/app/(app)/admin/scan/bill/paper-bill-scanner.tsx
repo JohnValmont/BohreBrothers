@@ -35,6 +35,7 @@ export function PaperBillScanner({ vision, models, canIssue, canAddStock }: { vi
   const toast = useToast();
   const [pending, start] = useTransition();
   const [file, setFile] = useState<File | null>(null);
+  const [small, setSmall] = useState<Blob | null>(null); // downscaled copy: what is read and what is kept
   const [preview, setPreview] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [bill, setBill] = useState<PaperBill | null>(null);
@@ -72,7 +73,8 @@ export function PaperBillScanner({ vision, models, canIssue, canAddStock }: { vi
   function pick(f: File | undefined) {
     if (!f) return;
     if (!f.type.startsWith("image/")) { setError("Choose a photo (JPG/PNG)."); return; }
-    setError(null); setFile(f); setPreview(URL.createObjectURL(f)); setBill(null); setConfirmed(false);
+    setError(null); setFile(f); setSmall(null); setPreview(URL.createObjectURL(f)); setBill(null); setConfirmed(false);
+    downscale(f).then(setSmall).catch(() => setSmall(null));
   }
 
   async function read() {
@@ -80,9 +82,11 @@ export function PaperBillScanner({ vision, models, canIssue, canAddStock }: { vi
     setReading(true); setError(null); setNotBill(false);
     try {
       const fd = new FormData();
-      fd.append("file", new File([await downscale(file)], "bill.jpg", { type: "image/jpeg" }));
+      fd.append("file", new File([small ?? await downscale(file)], "bill.jpg", { type: "image/jpeg" }));
       const r = await fetch("/api/ocr/paper-bill", { method: "POST", body: fd });
-      const d = await r.json();
+      const d = await r.json().catch(() => null);
+      // 502/504 with no JSON: the proxy gave up, usually while the API server was waking from sleep. It is awake now.
+      if (!d) throw new Error(r.status >= 500 ? "The server took too long, usually because it was waking up. Press Read again; it should answer quickly now." : `Reading failed (${r.status}).`);
       if (!r.ok) throw new Error(d.error ?? "Failed");
       setBill(d.bill); setNotBill(!d.isSaleBill); setConfirmed(false);
     } catch (e) { setError((e as Error).message); } finally { setReading(false); }
@@ -96,7 +100,8 @@ export function PaperBillScanner({ vision, models, canIssue, canAddStock }: { vi
     if (issue && !confirm("Save and issue this bill? It gets the next invoice number, the vehicle is marked sold and each payment is recorded as a receipt.")) return;
     const fd = new FormData();
     fd.append("bill", JSON.stringify(normalizePaperBill(bill)));
-    if (file) fd.append("photo", file);
+    // Keep the downscaled copy (well under the 4 MB upload limit on the hosting) rather than the phone's original.
+    if (file) fd.append("photo", new File([small ?? file], "paper-bill.jpg", { type: small ? "image/jpeg" : file.type }));
     fd.append("modelId", modelId); fd.append("purchasePrice", cost); fd.append("issue", issue ? "1" : "0");
     start(async () => {
       const r = await savePaperBill(fd);
