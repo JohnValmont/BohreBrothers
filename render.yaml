@@ -1,9 +1,12 @@
-# Render Blueprint: the API server and scheduled jobs for Bohre Brothers EV.
+# Render Blueprint: the API server for Bohre Brothers EV.
 # Pages are served by Vercel, which forwards every /api request here (API_ORIGIN, see docs/DEPLOYMENT.md).
 # The database and uploaded files live in Supabase (Singapore, ap-southeast-1); keep all three in Singapore.
+# Daily reminders and backups are scheduled by Vercel Cron (vercel.json), so no Render cron jobs are needed.
 #
-# Create it in the Render dashboard: New > Blueprint > pick this repository. Render asks for each `sync: false`
-# value. ENCRYPTION_KEY, HMAC_KEY and CRON_SECRET are generated once; copy them to Vercel exactly as generated.
+# Free plan: the service sleeps after 15 idle minutes, so the first /api request after a quiet spell (an export, a
+# document view, "Read with AI") waits about a minute. Free has no pre-deploy step, so migrations run when the
+# container starts (MIGRATE_ON_START). On a paid plan, set plan: starter, add `preDeployCommand: sh scripts/migrate.sh`
+# and remove MIGRATE_ON_START.
 
 services:
   - type: web
@@ -12,32 +15,31 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     region: singapore
-    # Starter or above: the free plan sleeps after 15 idle minutes (a ~1 minute first request) and has no
-    # pre-deploy command, which is what applies database migrations before each new version goes live.
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
-    preDeployCommand: sh scripts/migrate.sh
     autoDeploy: true
     envVars:
       - key: SERVE_API_ONLY
         value: "1"
-      - key: APP_URL # the public site address on Vercel, e.g. https://bohre-brothers.vercel.app
+      - key: MIGRATE_ON_START
+        value: "1"
+      - key: APP_URL # the public site address on Vercel
         sync: false
       - key: DATABASE_URL # Supabase transaction pooler, port 6543, ending ?pgbouncer=true&connection_limit=5&sslmode=require
         sync: false
       - key: DIRECT_URL # Supabase session pooler, port 5432, ending ?sslmode=require (migrations and pg_dump)
         sync: false
-      - key: ENCRYPTION_KEY
-        generateValue: true
-      - key: HMAC_KEY
-        generateValue: true
-      - key: CRON_SECRET
-        generateValue: true
+      - key: ENCRYPTION_KEY # must equal Vercel's
+        sync: false
+      - key: HMAC_KEY # must equal Vercel's
+        sync: false
+      - key: CRON_SECRET # must equal Vercel's
+        sync: false
       - key: S3_BUCKET
         value: bohre-files
       - key: S3_ENDPOINT # https://<project-ref>.storage.supabase.co/storage/v1/s3
         sync: false
-      - key: S3_REGION # the Supabase project's region, e.g. ap-south-1
+      - key: S3_REGION # the Supabase project's region, e.g. ap-southeast-1
         sync: false
       - key: S3_ACCESS_KEY_ID
         sync: false
@@ -49,34 +51,3 @@ services:
         value: "4"
       - key: BACKUP_KEEP_DAYS
         value: "14"
-
-  # 08:30 IST every day (Render schedules are UTC). Every reminder has a dedupe key, so a re-run is harmless.
-  - type: cron
-    name: bohre-reminders
-    runtime: node
-    region: singapore
-    plan: starter
-    schedule: "0 3 * * *"
-    buildCommand: node --version
-    startCommand: node scripts/trigger.mjs reminders
-    envVars:
-      - key: API_HOSTPORT
-        fromService: { type: web, name: bohre-api, property: hostport }
-      - key: CRON_SECRET
-        fromService: { type: web, name: bohre-api, envVarKey: CRON_SECRET }
-
-  # 02:15 IST every day (20:45 UTC the previous evening): pg_dump on the API server, uploaded to the bucket's
-  # backups/ folder, older than BACKUP_KEEP_DAYS pruned.
-  - type: cron
-    name: bohre-backup
-    runtime: node
-    region: singapore
-    plan: starter
-    schedule: "45 20 * * *"
-    buildCommand: node --version
-    startCommand: node scripts/trigger.mjs backup
-    envVars:
-      - key: API_HOSTPORT
-        fromService: { type: web, name: bohre-api, property: hostport }
-      - key: CRON_SECRET
-        fromService: { type: web, name: bohre-api, envVarKey: CRON_SECRET }
