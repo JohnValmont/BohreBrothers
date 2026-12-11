@@ -6,7 +6,7 @@ import { BusinessError } from "./services/billing";
 import { UploadError } from "./storage";
 import { fieldErrors } from "@/lib/validation";
 
-export type ActionResult<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string; fields?: Record<string, string> };
+export type ActionResult<T = void> = { ok: true; data?: T; message?: string } | { ok: false; error: string; fields?: Record<string, string> };
 
 /** Runs a mutation and turns expected failures into friendly messages; unexpected ones are logged, not leaked. */
 export async function run<T>(fn: () => Promise<T>, message?: string): Promise<ActionResult<T>> {

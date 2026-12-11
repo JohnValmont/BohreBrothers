@@ -6,13 +6,15 @@ export type Delivery = { channel: "email" | "whatsapp"; to: string; ok: boolean;
 
 let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
 
-export async function sendEmail(to: string, subject: string, text: string): Promise<Delivery> {
+export const emailConfigured = () => !!env().SMTP_HOST;
+
+export async function sendEmail(to: string, subject: string, text: string, attachments?: { filename: string; content: Buffer }[]): Promise<Delivery> {
   const e = env();
   const at = new Date().toISOString();
   if (!e.SMTP_HOST) return { channel: "email", to, ok: false, error: "SMTP not configured", at };
   try {
     transport ??= nodemailer.createTransport({ host: e.SMTP_HOST, port: e.SMTP_PORT ?? 587, secure: (e.SMTP_PORT ?? 587) === 465, auth: e.SMTP_USER ? { user: e.SMTP_USER, pass: e.SMTP_PASS } : undefined });
-    await transport.sendMail({ from: e.SMTP_FROM ?? e.SMTP_USER, to, subject, text });
+    await transport.sendMail({ from: e.SMTP_FROM ?? e.SMTP_USER, to, subject, text, attachments });
     return { channel: "email", to, ok: true, at };
   } catch (err) {
     return { channel: "email", to, ok: false, error: (err as Error).message, at };

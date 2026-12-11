@@ -40,6 +40,9 @@ const aadhaar = () => { const b = String(int(2, 9)) + Array.from({ length: 10 },
 const pan = (last: string) => `${pick(["A", "B", "C", "D"])}${pick(["K", "L", "M", "P"])}${pick(["Q", "R", "S"])}P${last[0]}${int(1000, 9999)}${pick(["A", "F", "K", "Z"])}`;
 const phone = () => `${pick(["98", "97", "94", "88", "70", "62", "99"])}${int(10000000, 99999999)}`;
 
+const unitDetails = (u: { color: string; chassisNo: string; motorNo: string; batteryNo: string; chargerNo: string | null }) =>
+  [`Colour: ${u.color}`, `Chassis ${u.chassisNo}`, `Motor ${u.motorNo}`, `Battery ${u.batteryNo}`, u.chargerNo ? `Charger ${u.chargerNo}` : null].filter(Boolean).join(" · ");
+
 async function main() {
   console.log("Seeding Bohre Brothers demo data…");
   await wipe();
@@ -210,7 +213,7 @@ async function main() {
     const actor = { id: seller.id, name: seller.name };
     const discount = chance(0.35) ? pick([1000, 1500, 2000, 2500, 3000]) : 0;
     const items: InvoiceInput["items"] = [
-      { kind: "VEHICLE", description: `${md.name}${unit.variantId ? " " + md.variants.find((v) => v.id === unit.variantId)?.name : ""} — Electric ${md.category === "MOTORCYCLE" ? "Motorcycle" : "Scooter"}`, details: `Colour: ${unit.color}`, hsn: "87116010", qty: "1", rate: String(unit.price), discount: discount ? String(discount) : undefined, gstRate: "5", unitId: unit.id },
+      { kind: "VEHICLE", description: `${md.name}${unit.variantId ? " " + md.variants.find((v) => v.id === unit.variantId)?.name : ""} — Electric ${md.category === "MOTORCYCLE" ? "Motorcycle" : "Scooter"}`, details: unitDetails(await db.vehicleUnit.findUniqueOrThrow({ where: { id: unit.id } })), hsn: "87116010", qty: "1", rate: String(unit.price), discount: discount ? String(discount) : undefined, gstRate: "5", unitId: unit.id },
     ];
     if (chance(0.6)) items.push({ kind: "ACCESSORY", description: "ISI-marked helmet", hsn: "65061010", qty: "1", rate: "1299", gstRate: "18" });
     if (chance(0.3)) items.push({ kind: "ACCESSORY", description: "Seat cover + floor mat set", hsn: "87149990", qty: "1", rate: "899", gstRate: "18" });
