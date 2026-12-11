@@ -20,6 +20,7 @@ describe("bulk import", () => {
 
     const good = csv(`name,mobile,pan\nRam Lal,9812345601,\nSeema,9812345602,ABCPR1234K`);
     const r2 = await runImport("customers", good, "c.csv", f.user, true);
+    expect(r2.errors).toEqual([]);
     expect(r2.imported).toBe(2);
     const seema = await db.customer.findFirstOrThrow({ where: { name: "Seema" } });
     expect(seema.panLast4).toBe("234K");
