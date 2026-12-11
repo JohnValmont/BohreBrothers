@@ -18,7 +18,7 @@ const schema = z.object({
   WHATSAPP_TOKEN: z.string().optional(),
   WHATSAPP_PHONE_ID: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
-  OCR_VISION_MODEL: z.string().default("claude-haiku-5-5"),
+  OCR_VISION_MODEL: z.string().default("claude-opus-5-5"),
 });
 
 let cached: z.infer<typeof schema> | null = null;

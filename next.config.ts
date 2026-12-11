@@ -2,13 +2,13 @@ import type { NextConfig } from "next";
 
 const csp = [
   "default-src 'self'",
-  // Next.js injects inline bootstrap scripts; tesseract.js (admin OCR) loads its worker + wasm core from jsDelivr.
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
-  "worker-src 'self' blob: https://cdn.jsdelivr.net",
+  // Next.js injects inline bootstrap scripts; tesseract.js (admin OCR) runs a self-hosted worker + wasm core from /ocr.
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
+  "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com",
+  "connect-src 'self'",
   "frame-src https://www.google.com https://maps.google.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",

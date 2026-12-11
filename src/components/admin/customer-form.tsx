@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { saveCustomer } from "@/app/(app)/admin/customers/actions";
 import { Button, Card, CardHeader, Field, Input, Select, Textarea, Alert } from "@/components/ui";
 import { INDIAN_STATES } from "@/lib/core/gst";
@@ -12,7 +12,14 @@ export type CustomerFormValues = Partial<Record<string, string>> & { id?: string
 export function CustomerForm({ initial, next, prefill }: { initial?: CustomerFormValues; next?: string; prefill?: Record<string, string> }) {
   const [state, action, pending] = useActionState<ActionResult<{ id: string }> | null, FormData>(saveCustomer, null);
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
-  const v = { ...initial, ...prefill };
+  // Scan & OCR hands KYC values over through sessionStorage (never the URL, which would end up in logs and history).
+  const [scanned, setScanned] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    if (initial) return;
+    const raw = sessionStorage.getItem("bb-scan-prefill");
+    if (raw) { sessionStorage.removeItem("bb-scan-prefill"); try { setScanned(JSON.parse(raw)); } catch { /* ignore */ } }
+  }, [initial]);
+  const v = { ...initial, ...prefill, ...(scanned ?? {}) };
   const errors = { ...(state && !state.ok ? state.fields ?? {} : {}), ...clientErrors };
   const f = (name: string, label: string, props: React.ComponentProps<"input"> = {}, required = false) => (
     <Field label={label} htmlFor={`c-${name}`} error={errors[name]} required={required}>
@@ -20,7 +27,7 @@ export function CustomerForm({ initial, next, prefill }: { initial?: CustomerFor
     </Field>
   );
   return (
-    <form action={action} noValidate className="space-y-4"
+    <form key={scanned ? "scanned" : "plain"} action={action} noValidate className="space-y-4"
       onSubmit={(e) => {
         const data = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
         const r = customerSchema.safeParse(data);
@@ -52,10 +59,10 @@ export function CustomerForm({ initial, next, prefill }: { initial?: CustomerFor
         <CardHeader title="KYC" description="Aadhaar and PAN are encrypted at rest and shown masked. Leave blank to keep the saved value." />
         <div className="grid gap-4 p-5 sm:grid-cols-2">
           <Field label={`Aadhaar number${initial?.aadhaarLast4 ? ` (saved: XXXX XXXX ${initial.aadhaarLast4})` : ""}`} htmlFor="c-aadhaar" error={errors.aadhaar} hint="12 digits — checked with the Aadhaar checksum">
-            <Input id="c-aadhaar" name="aadhaar" defaultValue={prefill?.aadhaar ?? ""} inputMode="numeric" autoComplete="off" maxLength={14} invalid={!!errors.aadhaar} />
+            <Input id="c-aadhaar" name="aadhaar" defaultValue={scanned?.aadhaar ?? prefill?.aadhaar ?? ""} inputMode="numeric" autoComplete="off" maxLength={14} invalid={!!errors.aadhaar} />
           </Field>
           <Field label={`PAN${initial?.panLast4 ? ` (saved: XXXXXX${initial.panLast4})` : ""}`} htmlFor="c-pan" error={errors.pan}>
-            <Input id="c-pan" name="pan" defaultValue={prefill?.pan ?? ""} autoComplete="off" maxLength={10} className="uppercase" invalid={!!errors.pan} />
+            <Input id="c-pan" name="pan" defaultValue={scanned?.pan ?? prefill?.pan ?? ""} autoComplete="off" maxLength={10} className="uppercase" invalid={!!errors.pan} />
           </Field>
         </div>
       </Card>
