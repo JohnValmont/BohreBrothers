@@ -17,6 +17,8 @@ export function CustomerForm({ initial, next, prefill }: { initial?: CustomerFor
   useEffect(() => {
     if (initial) return;
     const raw = sessionStorage.getItem("bb-scan-prefill");
+    // sessionStorage only exists in the browser, so the scan prefill can only be read after hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (raw) { sessionStorage.removeItem("bb-scan-prefill"); try { setScanned(JSON.parse(raw)); } catch { /* ignore */ } }
   }, [initial]);
   const v = { ...initial, ...prefill, ...(scanned ?? {}) };

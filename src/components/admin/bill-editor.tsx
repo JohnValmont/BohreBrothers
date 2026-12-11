@@ -64,8 +64,8 @@ export function BillEditor({ initial, agencyStateCode, templates, staff, canIssu
   const [formError, setFormError] = useState<string | null>(null);
 
   // When the customer changes, default the place of supply to their state.
-  useEffect(() => { if (customer?.stateCode && !amend) setPos(customer.stateCode); }, [customer, amend]);
-  useEffect(() => { if (emiOn) setPaymentMode("IN_HOUSE_EMI"); else if (paymentMode === "IN_HOUSE_EMI") setPaymentMode("CASH"); }, [emiOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickCustomer = (c: EditorCustomer | null) => { setCustomer(c); if (c?.stateCode && !amend) setPos(c.stateCode); };
+  const toggleEmi = (on: boolean) => { setEmiOn(on); if (on) setPaymentMode("IN_HOUSE_EMI"); else if (paymentMode === "IN_HOUSE_EMI") setPaymentMode("CASH"); };
 
   const interState = isInterState(agencyStateCode, pos);
   const totals = useMemo(() => {
@@ -120,7 +120,7 @@ export function BillEditor({ initial, agencyStateCode, templates, staff, canIssu
           <CardHeader title="Customer & invoice" />
           <div className="grid gap-4 p-5 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <CustomerPicker value={customer} onChange={setCustomer} disabled={amend} error={err("customerId")} />
+              <CustomerPicker value={customer} onChange={pickCustomer} disabled={amend} error={err("customerId")} />
             </div>
             <Field label="Invoice date" htmlFor="invoiceDate" error={err("invoiceDate")} required>
               <Input id="invoiceDate" type="date" value={invoiceDate} max={today()} onChange={(e) => setInvoiceDate(e.target.value)} />
@@ -216,10 +216,10 @@ export function BillEditor({ initial, agencyStateCode, templates, staff, canIssu
               <legend className="mb-2 text-sm font-medium">How is the customer paying?</legend>
               <div className="flex flex-wrap gap-2">
                 <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand/5">
-                  <input type="radio" name="paytype" checked={!emiOn} onChange={() => setEmiOn(false)} disabled={amend} /> Full payment / bank finance
+                  <input type="radio" name="paytype" checked={!emiOn} onChange={() => toggleEmi(false)} disabled={amend} /> Full payment / bank finance
                 </label>
                 <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand/5">
-                  <input type="radio" name="paytype" checked={emiOn} onChange={() => setEmiOn(true)} disabled={amend} /> In-house EMI
+                  <input type="radio" name="paytype" checked={emiOn} onChange={() => toggleEmi(true)} disabled={amend} /> In-house EMI
                 </label>
               </div>
             </fieldset>
@@ -370,7 +370,7 @@ function CustomerPicker({ value, onChange, disabled, error }: { value: EditorCus
   const dq = useDebounced(q);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!dq.trim()) { setResults([]); return; }
+    if (!dq.trim()) return; // the list is hidden while the box is empty
     const ctl = new AbortController();
     fetch(`/api/lookup/customers?q=${encodeURIComponent(dq)}`, { signal: ctl.signal }).then((r) => r.json()).then((d) => setResults(Array.isArray(d) ? d : [])).catch(() => {});
     return () => ctl.abort();

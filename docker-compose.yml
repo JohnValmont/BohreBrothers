@@ -1,0 +1,66 @@
+# Production-style stack: PostgreSQL + web + worker.
+#   cp .env.example .env    # then fill in secrets (see docs/DEPLOYMENT.md)
+#   docker compose up -d --build
+#   docker compose run --rm worker npm run db:seed     # optional demo data
+# Put a TLS-terminating reverse proxy (Caddy, nginx, Cloudflare) in front of port 3000.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bohre
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: bohre
+      TZ: Asia/Kolkata
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bohre -d bohre"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    build: { context: ., target: worker }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://bohre:${POSTGRES_PASSWORD}@db:5432/bohre
+    command: ["npx", "prisma", "migrate", "deploy"]
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    build: { context: ., target: web }
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://bohre:${POSTGRES_PASSWORD}@db:5432/bohre
+      STORAGE_DIR: /app/storage
+      BACKUP_DIR: /backups
+    ports:
+      - "3000:3000"
+    volumes:
+      - storage:/app/storage
+      - backups:/backups
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    build: { context: ., target: worker }
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://bohre:${POSTGRES_PASSWORD}@db:5432/bohre
+      STORAGE_DIR: /app/storage
+      BACKUP_DIR: /backups
+    volumes:
+      - storage:/app/storage
+      - backups:/backups
+    depends_on:
+      web: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  storage:
+  backups:

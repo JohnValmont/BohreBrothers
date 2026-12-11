@@ -111,6 +111,7 @@ export function Scanner({ vision }: { vision: boolean }) {
             <span>Take a photo or choose an image</span>
             <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
           </label>
+          {/* eslint-disable-next-line @next/next/no-img-element -- local blob: preview, nothing for next/image to optimise */}
           {preview && <img src={preview} alt="Selected document" className="max-h-72 w-full rounded-lg object-contain" />}
           <div className="grid gap-2">
             <Button variant="accent" disabled={!file || !!busy} onClick={runOcr}><ScanText className="size-4" /> {busy === "ocr" ? `Reading on this device… ${progress}%` : "Read on this device (free, private)"}</Button>
