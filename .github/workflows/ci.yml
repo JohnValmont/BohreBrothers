@@ -58,6 +58,8 @@ jobs:
     env:
       DATABASE_URL: postgresql://bohre:bohre@localhost:5432/bohre
       STORAGE_DIR: ./storage
+      # Shows the AI buttons; tests replace the AI call in the browser, so this key is never sent anywhere.
+      ANTHROPIC_API_KEY: e2e-dummy-key-never-sent
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
