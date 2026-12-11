@@ -11,7 +11,7 @@ const s = StyleSheet.create({
   td: { paddingVertical: 3.5, paddingHorizontal: 4 },
 });
 
-export type Col = { key: string; label: string; width?: number; align?: "right" };
+export type Col = { key: string; label: string; width?: number; flex?: number; align?: "right" };
 
 function Header({ agency, title, subtitle }: { agency: string; title: string; subtitle?: string }) {
   return (
@@ -22,11 +22,11 @@ function Header({ agency, title, subtitle }: { agency: string; title: string; su
   );
 }
 
-export async function renderTablePdf(o: { agency: string; title: string; subtitle?: string; summary?: [string, string][]; columns: Col[]; rows: Record<string, string>[]; landscape?: boolean }) {
+export async function renderTablePdf(o: { agency: string; title: string; subtitle?: string; summary?: [string, string][]; columns: Col[]; rows: Record<string, string>[]; landscape?: boolean; dense?: boolean }) {
   registerFonts();
   return renderToBuffer(
     <Document title={o.title}>
-      <Page size="A4" orientation={o.landscape ? "landscape" : "portrait"} style={s.page}>
+      <Page size="A4" orientation={o.landscape ? "landscape" : "portrait"} style={[s.page, o.dense ? { fontSize: 7, padding: 24 } : {}]}>
         <Header agency={o.agency} title={o.title} subtitle={o.subtitle} />
         {o.summary && (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
@@ -34,11 +34,11 @@ export async function renderTablePdf(o: { agency: string; title: string; subtitl
           </View>
         )}
         <View style={{ flexDirection: "row", backgroundColor: BRAND }} fixed>
-          {o.columns.map((c) => <Text key={c.key} style={[s.th, c.width ? { width: c.width } : { flex: 1 }, c.align === "right" ? { textAlign: "right" } : {}]}>{c.label}</Text>)}
+          {o.columns.map((c) => <Text key={c.key} style={[s.th, c.width ? { width: c.width } : { flex: c.flex ?? 1 }, c.align === "right" ? { textAlign: "right" } : {}]}>{c.label}</Text>)}
         </View>
         {o.rows.map((r, i) => (
           <View key={i} style={{ flexDirection: "row", borderBottomWidth: 0.5, borderColor: "#e5e2da", backgroundColor: i % 2 ? "#faf8f3" : "#fff" }} wrap={false}>
-            {o.columns.map((c) => <Text key={c.key} style={[s.td, c.width ? { width: c.width } : { flex: 1 }, c.align === "right" ? { textAlign: "right" } : {}]}>{r[c.key] ?? ""}</Text>)}
+            {o.columns.map((c) => <Text key={c.key} style={[s.td, c.width ? { width: c.width } : { flex: c.flex ?? 1 }, c.align === "right" ? { textAlign: "right" } : {}]}>{r[c.key] ?? ""}</Text>)}
           </View>
         ))}
         {!o.rows.length && <Text style={{ padding: 10, color: GREY }}>No records for this selection.</Text>}
